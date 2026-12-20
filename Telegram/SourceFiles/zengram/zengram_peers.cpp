@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
 #include "main/main_session.h"
+#include "zengram/zengram_plugins.h"
 #include "ui/layers/show.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "window/main_window.h"
@@ -183,6 +184,7 @@ void RefreshLocalPins(not_null<Main::Session*> session);
 
 void StartSession(not_null<Main::Session*> session) {
 	StartApp();
+	Plugins::StartSession(session);
 
 	EnabledValue(
 		Option::LocalPins
@@ -231,6 +233,7 @@ void FillPeerMenu(
 		not_null<PeerData*> peer,
 		not_null<Window::SessionController*> controller,
 		const Ui::Menu::MenuCallback &addAction) {
+	Plugins::FillChatMenu(peer, controller, addAction);
 	if (!peer->isSelf()) {
 		const auto session = &peer->session();
 		const auto id = peer->id;

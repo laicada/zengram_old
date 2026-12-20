@@ -14,11 +14,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/layers/generic_box.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_plugins.h"
 #include "zengram/zengram_settings.h"
+
+#include <QtGui/QDesktopServices>
 
 #include "styles/style_boxes.h"
 #include "styles/style_layers.h"
@@ -87,6 +91,164 @@ void KeywordsBox(not_null<Ui::GenericBox*> box) {
 		box->closeBox();
 	});
 	box->addButton(tr::lng_cancel(), [=] {
+		box->closeBox();
+	});
+}
+
+void PluginSettingsBox(not_null<Ui::GenericBox*> box, QString id) {
+	namespace Plugins = ::Zengram::Plugins;
+	const auto info = Plugins::Lookup(id);
+	if (!info) {
+		box->closeBox();
+		return;
+	}
+	box->setTitle(rpl::single(info->name));
+	auto savers = std::vector<Fn<bool()>>();
+	for (const auto &setting : info->settings) {
+		const auto key = setting.key;
+		const auto value = Plugins::Value(id, key);
+		if (setting.type == u"bool"_q) {
+			const auto checkbox = box->addRow(object_ptr<Ui::Checkbox>(
+				box,
+				setting.label,
+				value.toBool(),
+				st::defaultBoxCheckbox));
+			savers.push_back([=] {
+				Plugins::SetValue(id, key, checkbox->checked());
+				return true;
+			});
+		} else {
+			const auto number = (setting.type == u"number"_q);
+			const auto field = box->addRow(object_ptr<Ui::InputField>(
+				box,
+				st::defaultInputField,
+				rpl::single(setting.label),
+				value.toString()));
+			if (number) {
+				field->setInputMethodHints(Qt::ImhFormattedNumbersOnly);
+			}
+			savers.push_back([=] {
+				const auto text = field->getLastText().trimmed();
+				if (!number) {
+					Plugins::SetValue(id, key, text);
+					return true;
+				}
+				auto ok = false;
+				const auto parsed = text.toDouble(&ok);
+				if (!ok) {
+					field->showError();
+					return false;
+				}
+				Plugins::SetValue(id, key, parsed);
+				return true;
+			});
+		}
+		if (!setting.description.isEmpty()) {
+			box->addRow(object_ptr<Ui::FlatLabel>(
+				box,
+				setting.description,
+				st::boxDividerLabel));
+		}
+		Ui::AddSkip(box->verticalLayout());
+	}
+	box->addButton(tr::lng_settings_save(), [=] {
+		for (const auto &save : savers) {
+			if (!save()) {
+				return;
+			}
+		}
+		box->closeBox();
+	});
+	box->addButton(tr::lng_cancel(), [=] {
+		box->closeBox();
+	});
+}
+
+void PluginsBox(
+		not_null<Ui::GenericBox*> box,
+		not_null<Window::SessionController*> controller) {
+	namespace Plugins = ::Zengram::Plugins;
+	box->setTitle(rpl::single(Tr("Plugins", "Плагины")));
+	box->setWidth(st::boxWideWidth);
+	const auto list = Plugins::List();
+	if (list.empty()) {
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			Tr(
+				"No plugins yet. Put .lua files into the plugins folder "
+				"and press \"Refresh\".",
+				"Плагинов пока нет. Положите файлы .lua в папку плагинов "
+				"и нажмите «Обновить»."),
+			st::boxLabel));
+	}
+	const auto container = box->verticalLayout();
+	for (const auto &plugin : list) {
+		const auto id = plugin.id;
+		const auto button = container->add(object_ptr<Ui::SettingsButton>(
+			container,
+			rpl::single(plugin.version.isEmpty()
+				? plugin.name
+				: (plugin.name + u" "_q + plugin.version)),
+			st::settingsButtonNoIcon));
+		button->toggleOn(rpl::single(plugin.enabled));
+		button->toggledChanges(
+		) | rpl::on_next([=](bool enabled) {
+			Plugins::SetEnabled(id, enabled);
+		}, button->lifetime());
+		auto about = QStringList();
+		if (!plugin.description.isEmpty()) {
+			about.push_back(plugin.description);
+		}
+		if (!plugin.author.isEmpty()) {
+			about.push_back(Tr("Author: ", "Автор: ") + plugin.author);
+		}
+		about.push_back(plugin.id + u".lua"_q);
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			about.join('\n'),
+			st::boxDividerLabel));
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			rpl::single(rpl::empty) | rpl::then(
+				Plugins::Updates()
+			) | rpl::map([=] {
+				const auto info = Plugins::Lookup(id);
+				return (info && !info->error.isEmpty())
+					? (Tr("Error: ", "Ошибка: ") + info->error)
+					: QString();
+			}),
+			st::boxDividerLabel));
+		const auto settings = box->addRow(object_ptr<Ui::LinkButton>(
+			box,
+			Tr("Plugin settings", "Настройки плагина")));
+		const auto hasSettings = [=] {
+			const auto info = Plugins::Lookup(id);
+			return info && info->running && !info->settings.empty();
+		};
+		settings->setVisible(hasSettings());
+		Plugins::Updates(
+		) | rpl::on_next([=] {
+			settings->setVisible(hasSettings());
+			container->resizeToWidth(container->width());
+		}, settings->lifetime());
+		settings->setClickedCallback([=] {
+			controller->show(Box(PluginSettingsBox, id));
+		});
+		Ui::AddSkip(container);
+	}
+	box->addButton(rpl::single(Tr("Refresh", "Обновить")), [=] {
+		for (const auto &plugin : Plugins::List()) {
+			if (plugin.enabled) {
+				Plugins::Reload(plugin.id);
+			}
+		}
+		box->closeBox();
+		controller->show(Box(PluginsBox, controller));
+	});
+	box->addButton(rpl::single(Tr("Folder", "Папка")), [=] {
+		QDesktopServices::openUrl(QUrl::fromLocalFile(Plugins::Folder()));
+	});
+	box->addButton(rpl::single(Tr("Close", "Закрыть")), [=] {
 		box->closeBox();
 	});
 }
@@ -355,6 +517,45 @@ void BuildToolsSection(SectionBuilder &builder) {
 		"скачивается для каждого языка: Настройки > Звонки > Расшифровка.")));
 }
 
+void BuildPluginsSection(SectionBuilder &builder) {
+	const auto controller = builder.controller();
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/plugins_title"_q,
+		.title = rpl::single(Tr("Plugins", "Плагины")),
+		.keywords = { u"plugin"_q, u"lua"_q, u"script"_q },
+	});
+	builder.addButton({
+		.id = u"zengram/plugins"_q,
+		.title = rpl::single(Tr("Lua plugins", "Плагины на Lua")),
+		.st = &st::settingsButtonNoIcon,
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::Zengram::Plugins::Updates()
+		) | rpl::map([] {
+			const auto count = ::Zengram::Plugins::EnabledCount();
+			return count
+				? (Tr("On: ", "Включено: ") + QString::number(count))
+				: Tr("Off", "Выключены");
+		}),
+		.onClick = [=] {
+			controller->show(Box(PluginsBox, controller));
+		},
+		.keywords = { u"plugin"_q, u"lua"_q, u"script"_q },
+	});
+	builder.addSkip();
+	builder.addDividerText(rpl::single(Tr(
+		"A plugin is one .lua file in the plugins folder. Every plugin "
+		"is off until you turn it on here. Plugins can read new messages, "
+		"send messages (at most one a second to a chat and twenty a "
+		"minute), add items to chat and message menus and run commands "
+		"that start with a dot, like .help.",
+		"Плагин — это один файл .lua в папке плагинов. Каждый плагин "
+		"выключен, пока вы не включите его здесь. Плагины могут читать "
+		"новые сообщения, отправлять сообщения (не чаще раза в секунду "
+		"в один чат и 20 в минуту), добавлять пункты в меню чатов и "
+		"сообщений и выполнять команды с точкой, например .help.")));
+}
+
 void BuildOtherSection(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle({
@@ -390,6 +591,7 @@ void BuildZengramSectionContent(SectionBuilder &builder) {
 	BuildMessagesSection(builder);
 	BuildChatsSection(builder);
 	BuildToolsSection(builder);
+	BuildPluginsSection(builder);
 	BuildOtherSection(builder);
 }
 

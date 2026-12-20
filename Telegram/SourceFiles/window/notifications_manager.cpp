@@ -46,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_peers.h"
+#include "zengram/zengram_plugins.h"
 #include "zengram/zengram_settings.h"
 
 #include <QtGui/QWindow>
@@ -476,6 +477,7 @@ void System::schedule(Data::ItemNotification notification) {
 	const auto type = notification.type;
 	const auto thread = item->notificationThread();
 	const auto skip = (Zengram::IsSenderHidden(item)
+		|| Zengram::Plugins::IsHidden(item)
 		|| Zengram::IsQuietNow(item->history()->peer))
 		? SkipState{ .value = SkipState::Skip }
 		: skipNotification(notification);

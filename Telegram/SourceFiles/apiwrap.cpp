@@ -119,6 +119,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_lock_widgets.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_plugins.h"
 #include "zengram/zengram_settings.h"
 
 namespace {
@@ -5013,6 +5014,16 @@ void ApiWrap::sendMessage(
 			callback(sent);
 		}
 	};
+
+	if (!commandOnly && Zengram::Plugins::HandleOutgoing(message)) {
+		if (message.action.clearDraft) {
+			history->clearCloudDraft(
+				message.action.replyTo.topicRootId,
+				message.action.replyTo.monoforumPeerId);
+		}
+		report(true);
+		return;
+	}
 
 	auto action = message.action;
 	action.generateLocal = true;

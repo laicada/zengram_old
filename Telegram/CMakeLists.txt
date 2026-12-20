@@ -37,6 +37,7 @@ include(cmake/lib_tgcalls.cmake)
 include(cmake/lib_prisma.cmake)
 include(cmake/lib_fido2.cmake)
 include(cmake/lib_zxcvbn.cmake)
+include(cmake/lib_lua.cmake)
 include(cmake/lib_widget_renderer.cmake)
 include(cmake/lib_widget_sandbox.cmake)
 include(cmake/td_export.cmake)
@@ -117,6 +118,7 @@ PRIVATE
     desktop-app::lib_webview
     desktop-app::lib_ffmpeg
     desktop-app::lib_stripe
+    desktop-app::lib_lua
     desktop-app::external_zlib
     desktop-app::external_minizip
     desktop-app::external_kcoreaddons
@@ -2943,6 +2945,8 @@ PRIVATE
     zengram/zengram_history.h
     zengram/zengram_peers.cpp
     zengram/zengram_peers.h
+    zengram/zengram_plugins.cpp
+    zengram/zengram_plugins.h
     zengram/zengram_screenshot.cpp
     zengram/zengram_screenshot.h
     zengram/zengram_send.cpp
