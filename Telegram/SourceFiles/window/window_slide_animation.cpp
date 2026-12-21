@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_slide_animation.h"
 
 #include "ui/chat/chat_style.h"
+#include "zengram/zengram_look.h"
 #include "styles/style_basic.h"
 
 namespace {
@@ -255,7 +256,7 @@ void SlideAnimation::start() {
 }
 
 bool SlideAnimation::zenSurface() const {
-	return Ui::ZenEffects()
+	return Zengram::Look::ZenEffect(Zengram::Look::Zen::Surfacing)
 		&& !_withFade
 		&& _mask.isNull()
 		&& (_direction != SlideDirection::FromBottom);

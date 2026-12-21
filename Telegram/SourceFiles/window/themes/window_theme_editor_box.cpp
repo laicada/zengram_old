@@ -365,7 +365,9 @@ bool CopyColorsToPalette(
 	return true;
 }
 
-[[nodiscard]] QByteArray PackTheme(const ParsedTheme &parsed) {
+[[nodiscard]] QByteArray PackTheme(
+		const ParsedTheme &parsed,
+		const QByteArray &zengramLook = QByteArray()) {
 	zlib::FileToWrite zip;
 
 	zip_fileinfo zfi = { { 0, 0, 0, 0, 0, 0 }, 0, 0, 0 };
@@ -398,6 +400,20 @@ bool CopyColorsToPalette(
 		Z_DEFAULT_COMPRESSION);
 	zip.writeInFile(parsed.palette.constData(), parsed.palette.size());
 	zip.closeFile();
+	if (!zengramLook.isEmpty()) {
+		zip.openNewFile(
+			"zengram.json",
+			&zfi,
+			nullptr,
+			0,
+			nullptr,
+			0,
+			nullptr,
+			Z_DEFLATED,
+			Z_DEFAULT_COMPRESSION);
+		zip.writeInFile(zengramLook.constData(), zengramLook.size());
+		zip.closeFile();
+	}
 	zip.close();
 
 	if (zip.error() != ZIP_OK) {
@@ -823,6 +839,12 @@ struct CollectedData {
 
 QByteArray CollectForExport(const QByteArray &palette) {
 	return PackTheme(CollectData(palette).parsed);
+}
+
+QByteArray CollectForExport(
+		const QByteArray &palette,
+		const QByteArray &zengramLook) {
+	return PackTheme(CollectData(palette).parsed, zengramLook);
 }
 
 void SaveThemeBox(

@@ -47,6 +47,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_peers.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_look.h"
 
 #include <QtGui/QWindow>
 #include <QtGui/QGuiApplication>
@@ -1203,7 +1204,7 @@ QByteArray System::lookupSoundBytes(
 		const auto custom = notifySettings.lookupRingtone(id);
 		return custom ? ReadRingtoneBytes(custom) : QByteArray();
 	}
-	if (Ui::ZenEffects()) {
+	if (Zengram::Look::ZenEffect(Zengram::Look::Zen::Sound)) {
 		auto zen = QFile(u":/sounds/zen_incoming.mp3"_q);
 		if (zen.open(QIODevice::ReadOnly)) {
 			return zen.readAll();
@@ -1225,7 +1226,9 @@ not_null<Media::Audio::Track*> System::lookupSound(
 		DocumentId id) {
 	if (!id) {
 		ensureSoundCreated();
-		return Ui::ZenEffects() ? _zenSoundTrack.get() : _soundTrack.get();
+		return Zengram::Look::ZenEffect(Zengram::Look::Zen::Sound)
+			? _zenSoundTrack.get()
+			: _soundTrack.get();
 	}
 	const auto i = _customSoundTracks.find(id);
 	if (i != end(_customSoundTracks)) {
@@ -1241,7 +1244,9 @@ not_null<Media::Audio::Track*> System::lookupSound(
 		return j->second.get();
 	}
 	ensureSoundCreated();
-	return Ui::ZenEffects() ? _zenSoundTrack.get() : _soundTrack.get();
+	return Zengram::Look::ZenEffect(Zengram::Look::Zen::Sound)
+		? _zenSoundTrack.get()
+		: _soundTrack.get();
 }
 
 void System::ensureSoundCreated() {

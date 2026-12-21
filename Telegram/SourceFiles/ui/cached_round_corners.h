@@ -75,6 +75,7 @@ enum class CachedCornerRadius {
 
 [[nodiscard]] const std::array<QImage, 4> &CachedCornersMasks(
 	CachedCornerRadius radius);
+void ResetBubbleCornerMasks();
 
 void StartCachedCorners();
 void FinishCachedCorners();

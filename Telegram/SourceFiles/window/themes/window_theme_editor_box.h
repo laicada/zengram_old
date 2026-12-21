@@ -48,6 +48,9 @@ void SaveThemeBox(
 	const Data::CloudTheme &cloud);
 
 [[nodiscard]] QByteArray CollectForExport(const QByteArray &palette);
+[[nodiscard]] QByteArray CollectForExport(
+	const QByteArray &palette,
+	const QByteArray &zengramLook);
 
 [[nodiscard]] ParsedTheme ParseTheme(
 	const Object &theme,

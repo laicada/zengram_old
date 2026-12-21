@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/themes/window_themes_chat.h"
 #include "window/themes/window_themes_embedded.h"
 #include "window/window_controller.h"
+#include "zengram/zengram_look.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QJsonDocument>
@@ -314,6 +315,22 @@ std::optional<QByteArray> ReadPaletteContent(
 	return schemeContent;
 }
 
+void ApplyZengramLook(const QByteArray &content) {
+	if (!content.startsWith("PK")) {
+		return;
+	}
+	auto file = zlib::FileToRead(content);
+	const auto json = file.readFileContent(
+		"zengram.json",
+		zlib::kCaseInsensitive,
+		kThemeSchemeSizeLimit);
+	if (file.error() == UNZ_OK) {
+		if (const auto look = Zengram::Look::Parse(json)) {
+			Zengram::Look::Set(*look);
+		}
+	}
+}
+
 bool LoadTheme(
 		const QByteArray &content,
 		const style::colorizer &colorizer,
@@ -571,14 +588,14 @@ void ChatBackground::start() {
 	_updates.events(
 	) | rpl::on_next([=](const BackgroundUpdate &update) {
 		refreshThemeWatcher();
-		Ui::SetZenEffects(IsZenTheme());
+		Ui::SetZenEffects(Zengram::Look::ZenWanted(IsZenTheme()));
 		if (update.paletteChanged()) {
 			style::NotifyPaletteChanged();
 		}
 	}, _lifetime);
 
 	initialRead();
-	Ui::SetZenEffects(IsZenTheme());
+	Ui::SetZenEffects(Zengram::Look::ZenWanted(IsZenTheme()));
 
 	Core::App().domain().activeSessionValue(
 	) | rpl::filter([=](Main::Session *session) {
@@ -1432,6 +1449,7 @@ void KeepApplied() {
 	Local::writeTheme(saved);
 	ClearApplying();
 	Background()->keepApplied(saved.object, true);
+	ApplyZengramLook(saved.object.content);
 }
 
 void KeepFromEditor(
