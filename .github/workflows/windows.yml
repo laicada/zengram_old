@@ -375,12 +375,3 @@ jobs:
           files: |
             dist/Zengram-setup-x64-*.exe
             dist/Zengram-portable-x64-*.zip
-
-  telegram:
-    name: Telegram post
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    uses: ./.github/workflows/telegram-release.yml
-    with:
-      tag: ${{ github.ref_name }}
-    secrets: inherit
