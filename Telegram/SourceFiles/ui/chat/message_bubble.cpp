@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/image/image_prepare.h"
 #include "ui/cached_round_corners.h"
 #include "ui/painter.h"
+#include "zengram/zengram_look.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
@@ -21,6 +22,9 @@ namespace {
 
 constexpr auto kZenGlowLayers = 3;
 constexpr auto kZenGlowOpacity = 0.035;
+constexpr auto kLookShadowLayers = 3;
+constexpr auto kLookShadowOpacity = 0.12;
+constexpr auto kLookOutlineOpacity = 0.14;
 
 using Corner = BubbleCornerRounding;
 
@@ -267,10 +271,10 @@ void PaintPatternBubble(QPainter &p, const SimpleBubble &args) {
 	p.setOpacity(wasOpacity);
 }
 
-void PaintZenGlow(QPainter &p, const SimpleBubble &args) {
+void PaintZenGlow(QPainter &p, const SimpleBubble &args, int strength) {
 	auto hq = PainterHighQualityEnabler(p);
 	auto color = args.st->windowActiveTextFg()->c;
-	color.setAlphaF(kZenGlowOpacity);
+	color.setAlphaF(std::min(kZenGlowOpacity * strength / 100., 1.));
 	p.setPen(Qt::NoPen);
 	p.setBrush(color);
 	const auto radius = float64(BubbleRadiusLarge());
@@ -282,6 +286,67 @@ void PaintZenGlow(QPainter &p, const SimpleBubble &args) {
 			radius + grow,
 			radius + grow);
 	}
+}
+
+void PaintLookShadow(QPainter &p, const SimpleBubble &args, int strength) {
+	auto hq = PainterHighQualityEnabler(p);
+	auto color = QColor(0, 0, 0);
+	color.setAlphaF(kLookShadowOpacity * strength / 100.);
+	p.setPen(Qt::NoPen);
+	p.setBrush(color);
+	const auto radius = float64(BubbleRadiusLarge());
+	const auto rect = QRectF(args.geometry);
+	for (auto i = 1; i <= kLookShadowLayers; ++i) {
+		const auto grow = float64(st::msgZenGlowStep * i);
+		p.drawRoundedRect(
+			rect.marginsAdded({ grow, 0., grow, grow * 2. }),
+			radius + grow,
+			radius + grow);
+	}
+}
+
+[[nodiscard]] QPainterPath BubblePath(const SimpleBubble &args) {
+	const auto rect = QRectF(args.geometry);
+	const auto radius = [&](int index) {
+		return float64(BubbleCornerRadius(args.rounding[index]));
+	};
+	const auto tl = radius(0);
+	const auto tr = radius(1);
+	const auto bl = radius(2);
+	const auto br = radius(3);
+	auto result = QPainterPath();
+	result.moveTo(rect.left() + tl, rect.top());
+	result.lineTo(rect.right() - tr, rect.top());
+	result.arcTo(rect.right() - 2 * tr, rect.top(), 2 * tr, 2 * tr, 90, -90);
+	result.lineTo(rect.right(), rect.bottom() - br);
+	result.arcTo(
+		rect.right() - 2 * br,
+		rect.bottom() - 2 * br,
+		2 * br,
+		2 * br,
+		0,
+		-90);
+	result.lineTo(rect.left() + bl, rect.bottom());
+	result.arcTo(
+		rect.left(),
+		rect.bottom() - 2 * bl,
+		2 * bl,
+		2 * bl,
+		270,
+		-90);
+	result.lineTo(rect.left(), rect.top() + tl);
+	result.arcTo(rect.left(), rect.top(), 2 * tl, 2 * tl, 180, -90);
+	result.closeSubpath();
+	return result;
+}
+
+void PaintLookOutline(QPainter &p, const SimpleBubble &args) {
+	auto hq = PainterHighQualityEnabler(p);
+	auto color = args.st->windowFg()->c;
+	color.setAlphaF(kLookOutlineOpacity);
+	p.setPen(QPen(color, st::lineWidth));
+	p.setBrush(Qt::NoBrush);
+	p.drawPath(BubblePath(args));
 }
 
 void PaintSolidBubble(QPainter &p, const SimpleBubble &args) {
@@ -375,13 +440,25 @@ BubbleRounding BubbleRoundingForPiece(
 }
 
 void PaintBubble(QPainter &p, const SimpleBubble &args) {
-	if (args.outbg && ZenEffects()) {
-		PaintZenGlow(p, args);
+	const auto &look = Zengram::Look::Current();
+	if (look.shadow > 0) {
+		PaintLookShadow(p, args, look.shadow);
+	}
+	if (args.outbg && Zengram::Look::ZenEffect(Zengram::Look::Zen::Glow)) {
+		PaintZenGlow(p, args, look.glow);
+	}
+	const auto wasOpacity = p.opacity();
+	if (look.opacity < 100) {
+		p.setOpacity(wasOpacity * look.opacity / 100.);
 	}
 	if (UsePatternBubble(args)) {
 		PaintPatternBubble(p, args);
 	} else {
 		PaintSolidBubble(p, args);
+	}
+	p.setOpacity(wasOpacity);
+	if (look.outline) {
+		PaintLookOutline(p, args);
 	}
 }
 
