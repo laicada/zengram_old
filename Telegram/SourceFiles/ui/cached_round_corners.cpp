@@ -284,4 +284,9 @@ CornersPixmaps PrepareInvertedCornerPixmaps(int radius, style::color bg) {
 	return CachedMasks[index];
 }
 
+void ResetBubbleCornerMasks() {
+	CachedMasks[int(CachedCornerRadius::BubbleSmall)] = {};
+	CachedMasks[int(CachedCornerRadius::BubbleLarge)] = {};
+}
+
 } // namespace Ui

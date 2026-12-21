@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/options.h"
 #include "ui/chat/message_bubble.h"
+#include "zengram/zengram_look.h"
 
 #include "styles/style_chat.h"
 
@@ -27,10 +28,15 @@ base::options::toggle UseSmallMsgBubbleRadius({
 const char kOptionUseSmallMsgBubbleRadius[] = "use-small-msg-bubble-radius";
 
 int BubbleRadiusSmall() {
-	return st::bubbleRadiusSmall;
+	const auto own = Zengram::Look::Current().radiusSmall;
+	return (own >= 0) ? style::ConvertScale(own) : st::bubbleRadiusSmall;
 }
 
 int BubbleRadiusLarge() {
+	const auto own = Zengram::Look::Current().radiusLarge;
+	if (own >= 0) {
+		return style::ConvertScale(own);
+	}
 	static const auto result = [] {
 		if (UseSmallMsgBubbleRadius.value()) {
 			return st::bubbleRadiusSmall;

@@ -416,3 +416,9 @@ macCautionIconSize: 16;
 macWindowRoundRadius: 10;
 macWindowShadowTopLeft: icon {{ "mac_window_shadow_top_left", windowShadowFg }};
 macTrayIcon: icon {{ "mac_tray_icon", windowFg }};
+
+zengramEditorSwatch: 20px;
+zengramEditorSwatchRight: 22px;
+zengramEditorSliderTitlePadding: margins(22px, 8px, 22px, 0px);
+zengramEditorSliderPadding: margins(22px, 4px, 22px, 6px);
+zengramEditorTabsTop: 46px;

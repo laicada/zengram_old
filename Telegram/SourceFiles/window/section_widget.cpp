@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "window/window_slide_animation.h"
+#include "zengram/zengram_look.h"
 
 #include "styles/style_polls.h"
 
@@ -52,14 +53,20 @@ constexpr auto kZenWaterDownscale = 8;
 constexpr auto kZenWaterOpacity = 0.11;
 
 [[nodiscard]] bool ZenWaterAnimated() {
-	return Ui::ZenEffects() && !PowerSaving::On(PowerSaving::kChatBackground);
+	return Zengram::Look::ZenEffect(Zengram::Look::Zen::Water)
+		&& !PowerSaving::On(PowerSaving::kChatBackground);
+}
+
+[[nodiscard]] bool ZenRipplesAnimated() {
+	return Zengram::Look::ZenEffect(Zengram::Look::Zen::Ripples)
+		&& !PowerSaving::On(PowerSaving::kChatBackground);
 }
 
 [[nodiscard]] rpl::producer<> ZenWaterTicks() {
 	static auto ticks = rpl::event_stream<>();
 	[[maybe_unused]] static const auto timer = [] {
 		const auto result = new base::Timer([] {
-			if (ZenWaterAnimated()) {
+			if (ZenWaterAnimated() || ZenRipplesAnimated()) {
 				ticks.fire({});
 			}
 		});
@@ -69,17 +76,25 @@ constexpr auto kZenWaterOpacity = 0.11;
 	return ticks.events();
 }
 
-[[nodiscard]] QImage ZenWaterFrame(QSize fill, QColor color, crl::time now) {
+[[nodiscard]] QImage ZenWaterFrame(
+		QSize fill,
+		QColor color,
+		crl::time now,
+		float64 strength) {
 	static auto cache = QImage();
 	static auto cacheTime = crl::time(-1);
+	static auto cacheStrength = 0.;
 	const auto size = QSize(
 		std::max(fill.width() / kZenWaterDownscale, 1),
 		std::max(fill.height() / kZenWaterDownscale, 1));
 	const auto frame = now / kZenWaterFrameDelay;
-	if (cache.size() == size && cacheTime == frame) {
+	if (cache.size() == size
+		&& cacheTime == frame
+		&& cacheStrength == strength) {
 		return cache;
 	}
 	cacheTime = frame;
+	cacheStrength = strength;
 	if (cache.size() != size) {
 		cache = QImage(size, QImage::Format_ARGB32_Premultiplied);
 	}
@@ -98,7 +113,9 @@ constexpr auto kZenWaterOpacity = 0.11;
 			const auto b = std::sin(
 				fy * (24. + fy * 18.) - t * 0.8 + std::sin(fx * 4. + t * 0.2));
 			const auto v = std::max(a * b, 0.);
-			const auto alpha = v * v * v * weight * kZenWaterOpacity;
+			const auto alpha = std::min(
+				v * v * v * weight * kZenWaterOpacity * strength,
+				1.);
 			const auto a8 = int(std::round(alpha * color.alpha()));
 			line[x] = (uint32(a8) << 24)
 				| (uint32(color.red() * a8 / 255) << 16)
@@ -113,7 +130,8 @@ void PaintZenWater(QPainter &p, QSize fill) {
 	const auto frame = ZenWaterFrame(
 		fill,
 		st::windowActiveTextFg->c,
-		ZenWaterAnimated() ? crl::now() : crl::time(0));
+		ZenWaterAnimated() ? crl::now() : crl::time(0),
+		Zengram::Look::Current().zenWaves / 100.);
 	auto hq = PainterHighQualityEnabler(p);
 	p.drawImage(QRect(QPoint(), fill), frame);
 }
@@ -327,7 +345,7 @@ AbstractSectionWidget::AbstractSectionWidget(
 }
 
 void SectionWidget::PaintZenStone(QPainter &p, QPoint center) {
-	if (!Ui::ZenEffects()) {
+	if (!Zengram::Look::ZenEffect(Zengram::Look::Zen::Ripples)) {
 		return;
 	}
 	auto hq = PainterHighQualityEnabler(p);
@@ -336,7 +354,7 @@ void SectionWidget::PaintZenStone(QPainter &p, QPoint center) {
 	const auto base = QPointF(center.x(), center.y() + radius * 0.45);
 
 	// Ripples spread over the dark water around the stone.
-	const auto now = ZenWaterAnimated() ? crl::now() : crl::time(0);
+	const auto now = ZenRipplesAnimated() ? crl::now() : crl::time(0);
 	p.setBrush(Qt::NoBrush);
 	for (auto i = 0; i != kZenRippleCount; ++i) {
 		const auto shifted = now + (kZenRipplePeriod * i) / kZenRippleCount;
@@ -517,7 +535,10 @@ void SectionWidget::PaintBackground(
 		QRect clip,
 		bool paused) {
 	PaintThemeBackground(p, theme, fill, clip, paused);
-	if (Ui::ZenEffects()) {
+	if (const auto dim = Zengram::Look::Current().dim) {
+		p.fillRect(clip, QColor(0, 0, 0, dim * 255 / 100));
+	}
+	if (Zengram::Look::ZenEffect(Zengram::Look::Zen::Water)) {
 		PaintZenWater(p, fill);
 	}
 }

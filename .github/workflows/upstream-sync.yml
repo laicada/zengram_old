@@ -1,0 +1,135 @@
+name: Telegram Desktop updates
+
+# Once a day looks for a new Telegram Desktop release (a vX.Y.Z tag in
+# telegramdesktop/tdesktop) newer than .github/upstream-version. When there is
+# one, merges it into a branch upstream/<tag> with
+# .github/scripts/upstream_merge.py and:
+#   - clean merge: pushes the branch, starts the Windows build on it and opens
+#     a pull request into main;
+#   - conflicts: opens an issue that lists the files to resolve by hand.
+# Run it by hand with a ref (a tag, or "dev") to merge something specific.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Upstream tag or branch to merge (empty: newest release)."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: https://github.com/telegramdesktop/tdesktop.git
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Find the release to merge.
+        id: find
+        run: |
+          current="$(tr -d '[:space:]' < .github/upstream-version)"
+          ref="${{ github.event.inputs.ref }}"
+          if [ -z "$ref" ]; then
+            ref="$(git ls-remote --tags --refs "$UPSTREAM" \
+              | sed 's#.*refs/tags/##' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V | tail -1)"
+            newest="$(printf '%s\n%s\n' "$current" "$ref" | sort -V | tail -1)"
+            if [ "$ref" = "$current" ] || [ "$newest" = "$current" ]; then
+              echo "Up to date with Telegram Desktop $current."
+              exit 0
+            fi
+          fi
+          branch="upstream/$ref"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "Branch $branch already exists, nothing to do."
+            exit 0
+          fi
+          title="Telegram Desktop $ref"
+          if [ -z "${{ github.event.inputs.ref }}" ] && [ "$(gh api \
+              "repos/${{ github.repository }}/issues?state=open&labels=upstream&per_page=100" \
+              --jq "[.[] | select(.title | startswith(\"$title\"))] | length")" != "0" ]; then
+            echo "An open issue already tracks $ref."
+            exit 0
+          fi
+          echo "Merging $ref (current base: $current)."
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Merge.
+        id: merge
+        if: steps.find.outputs.ref != ''
+        run: |
+          git config user.name "Zengram CI"
+          git config user.email "ci@zengram.invalid"
+          git checkout -b "${{ steps.find.outputs.branch }}"
+          set +e
+          python3 .github/scripts/upstream_merge.py "${{ steps.find.outputs.ref }}" --commit 2>&1 | tee merge.log
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Open a pull request.
+        if: steps.merge.outputs.code == '0'
+        run: |
+          ref="${{ steps.find.outputs.ref }}"
+          branch="${{ steps.find.outputs.branch }}"
+          git push origin "$branch"
+          # A push made with github.token starts no workflows, so start the
+          # Windows build by hand.
+          gh workflow run windows.yml --ref "$branch"
+          {
+            echo "Слияние Telegram Desktop **$ref** (было ${{ steps.find.outputs.current }}), сделано автоматически."
+            echo
+            echo "- Изменения upstream: https://github.com/telegramdesktop/tdesktop/compare/${{ steps.find.outputs.current }}...$ref"
+            echo "- Сборка Windows запущена на ветке \`$branch\`."
+            echo "- Перед слиянием: собрать, запустить, пройтись по функциям Zengram (docs/upstream.md)."
+            echo
+            echo '```'
+            tail -n 20 merge.log
+            echo '```'
+          } > body.md
+          if ! gh api "repos/${{ github.repository }}/pulls" \
+              -f title="Telegram Desktop $ref" -f head="$branch" -f base=main \
+              -F body=@body.md --jq .html_url; then
+            # Creating pull requests may be off for Actions in the repository
+            # settings: leave a note instead.
+            gh api "repos/${{ github.repository }}/issues" \
+              -f title="Telegram Desktop $ref: ветка готова, откройте PR" \
+              -F body=@body.md -f "labels[]=upstream" --jq .html_url
+          fi
+
+      - name: Report conflicts.
+        if: steps.merge.outputs.code != '' && steps.merge.outputs.code != '0'
+        run: |
+          ref="${{ steps.find.outputs.ref }}"
+          {
+            echo "Вышел Telegram Desktop **$ref** (у нас ${{ steps.find.outputs.current }}). Автоматическое слияние остановилось на конфликтах."
+            echo
+            echo "Повторить локально: \`python3 .github/scripts/upstream_merge.py $ref\` на свежем main, затем решить конфликты (docs/upstream.md)."
+            echo
+            echo '```'
+            grep -v '^Auto-merging' merge.log | tail -n 40
+            echo '```'
+          } > body.md
+          gh api "repos/${{ github.repository }}/issues" \
+            -f title="Telegram Desktop $ref: нужны ручные правки" \
+            -F body=@body.md -f "labels[]=upstream" --jq .html_url

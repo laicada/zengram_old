@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_theme_editor.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_layers.h"
@@ -571,12 +572,40 @@ void BuildMediaCategory(SectionBuilder &builder) {
 // --- Appearance ---
 
 void BuildAppearanceCategory(SectionBuilder &builder) {
+	const auto controller = builder.controller();
+	AddTitle(
+		builder,
+		"look",
+		Tr("Theme", "Оформление"),
+		{ u"theme"_q, u"color"_q },
+		true);
+	builder.addButton({
+		.id = u"zengram/theme_editor"_q,
+		.title = rpl::single(Tr("Theme editor", "Редактор темы")),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			::Zengram::ShowThemeEditor(&controller->window());
+		},
+		.keywords = {
+			u"theme"_q,
+			u"color"_q,
+			u"bubble"_q,
+			u"glow"_q,
+			u"zen"_q,
+		},
+	});
+	AddDivider(
+		builder,
+		"Colors, bubbles, background and ZEN effects, live. "
+		"Export the theme to a file to share it.",
+		"Цвета, пузыри, фон и эффекты ZEN с живым просмотром. "
+		"Тему можно сохранить в файл и поделиться.");
+
 	AddTitle(
 		builder,
 		"appearance",
 		Tr("Window and interface", "Окно и интерфейс"),
-		{ u"window"_q, u"interface"_q },
-		true);
+		{ u"window"_q, u"interface"_q });
 	AddToggle(
 		builder,
 		"window_on_top",
