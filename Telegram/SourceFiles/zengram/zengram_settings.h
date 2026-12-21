@@ -32,6 +32,7 @@ enum class Option {
 	SearchFilters,    // Type, date and sender filters in global search.
 	TranslateOwn,     // Translate own text in the message field.
 	LocalTranscribe,  // On-device voice transcription without Premium.
+	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 
 [[nodiscard]] bool Enabled(Option option);

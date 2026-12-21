@@ -3,7 +3,7 @@
 ; Telegram target: Telegram.exe is installed as Zengram.exe.
 ;
 ; Defines passed by the workflow:
-;   AppVersion  - e.g. 7.5.3
+;   AppVersion  - Zengram version, e.g. 0.1.0
 ;   ReleasePath - folder with Telegram.exe and modules\
 ;   OutputDir   - where to put the installer
 

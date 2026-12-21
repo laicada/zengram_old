@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
 
+#include "zengram/zengram_updater.h"
+
 #include "api/api_news_feed.h"
 #include "apiwrap.h"
 #include "base/event_filter.h"
@@ -809,6 +811,21 @@ void MainMenu::setupMenu() {
 			_controller->session().supportTemplates().reload();
 		});
 	}
+	const auto zengramUpdate = _menu->add(
+		object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
+			_menu,
+			CreateButtonWithIcon(
+				_menu,
+				Zengram::Updater::Value(
+				) | rpl::map(Zengram::Updater::ButtonText),
+				st::mainMenuButton,
+				{ &st::menuIconDownload })));
+	zengramUpdate->toggleOn(Zengram::Updater::HasUpdateValue());
+	zengramUpdate->finishAnimating();
+	zengramUpdate->entity()->setClickedCallback([=] {
+		Zengram::Updater::ShowUpdateBox(controller->uiShow());
+	});
+
 	addAction(
 		tr::lng_menu_settings(),
 		{ &st::menuIconSettings }

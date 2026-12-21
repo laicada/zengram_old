@@ -6,6 +6,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "zengram/zengram_settings.h"
 
+#include "zengram/zengram_updater.h"
+
 #include "base/timer.h"
 #include "core/application.h"
 #include "lang/lang_instance.h"
@@ -52,6 +54,7 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::SearchFilters, "search_filters", false },
 	OptionInfo{ Option::TranslateOwn, "translate_own", false },
 	OptionInfo{ Option::LocalTranscribe, "local_transcribe", false },
+	OptionInfo{ Option::AutoUpdate, "auto_update", true },
 };
 
 constexpr auto kDefaultQuietFrom = 23 * 60;
@@ -264,6 +267,7 @@ void StartApp() {
 	LoadUsage(usage);
 	usage.timer = std::make_unique<base::Timer>(UsageTick);
 	usage.timer->callEach(kUsageTick);
+	Updater::Start();
 
 	EnabledValue(
 		Option::WindowOnTop

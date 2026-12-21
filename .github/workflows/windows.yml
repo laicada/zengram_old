@@ -341,7 +341,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          V=$(grep -oP 'AppVersionStr = "\K[^"]+' "$TBUILD/$REPO_NAME/Telegram/SourceFiles/core/version.h")
+          V=$(grep -oP 'ZengramVersionStr = "\K[^"]+' "$TBUILD/$REPO_NAME/Telegram/SourceFiles/zengram/zengram_version.h")
           echo "version=$V" >> $GITHUB_OUTPUT
 
       - name: Package.

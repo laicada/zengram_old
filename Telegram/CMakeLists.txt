@@ -2953,6 +2953,8 @@ PRIVATE
     zengram/zengram_search.h
     zengram/zengram_translate.cpp
     zengram/zengram_translate.h
+    zengram/zengram_updater.cpp
+    zengram/zengram_updater.h
     apiwrap.cpp
     apiwrap.h
     config.h
