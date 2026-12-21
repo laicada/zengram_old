@@ -2941,6 +2941,10 @@ PRIVATE
     zengram/zengram_account.h
     zengram/zengram_history.cpp
     zengram/zengram_history.h
+    zengram/zengram_look.cpp
+    zengram/zengram_look.h
+    zengram/zengram_palette.cpp
+    zengram/zengram_palette.h
     zengram/zengram_peers.cpp
     zengram/zengram_peers.h
     zengram/zengram_screenshot.cpp
@@ -2949,6 +2953,8 @@ PRIVATE
     zengram/zengram_send.h
     zengram/zengram_settings.cpp
     zengram/zengram_settings.h
+    zengram/zengram_theme_editor.cpp
+    zengram/zengram_theme_editor.h
     zengram/zengram_search.cpp
     zengram/zengram_search.h
     zengram/zengram_translate.cpp
