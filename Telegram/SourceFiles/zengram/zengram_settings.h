@@ -32,12 +32,32 @@ enum class Option {
 	SearchFilters,    // Type, date and sender filters in global search.
 	TranslateOwn,     // Translate own text in the message field.
 	LocalTranscribe,  // On-device voice transcription without Premium.
+	StreamerMode,     // Hide previews, notification text and phone numbers.
+	GhostAutoOffline, // Go offline right after sending something.
+	GhostReadOnAction,  // Ghost read: still read a chat when acting in it.
+	GhostSchedule,    // Send through the schedule, so as not to go online.
+	GhostStoriesAsk,  // Offer ghost mode before opening stories.
+	StripMetadata,    // Remove EXIF and other metadata from sent images.
 	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 
 [[nodiscard]] bool Enabled(Option option);
 void SetEnabled(Option option, bool enabled);
 [[nodiscard]] rpl::producer<bool> EnabledValue(Option option);
+
+// The quick ghost switch in the main menu. It is "on" while any of the
+// five main ghost options (read, stories, online, typing, auto offline) is
+// on. Turning it off remembers which ones were on, turning it on
+// brings them back (all of them the first time).
+[[nodiscard]] bool GhostActive();
+[[nodiscard]] rpl::producer<bool> GhostActiveValue();
+void SetGhostActive(bool active);
+[[nodiscard]] rpl::producer<int> GhostCountValue(); // How many of five.
+
+// Streamer mode: whether to hide something private right now.
+[[nodiscard]] inline bool Streaming() {
+	return Enabled(Option::StreamerMode);
+}
 
 // Zengram's own strings are not in the cloud language packs, so they are
 // chosen here: Russian for a Russian interface, else English.

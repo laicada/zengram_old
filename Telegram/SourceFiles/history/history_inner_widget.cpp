@@ -135,6 +135,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_history.h"
 #include "zengram/zengram_peers.h"
+#include "zengram/zengram_send.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_menu_icons.h"
@@ -3958,6 +3959,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 			_menu->st().menu,
 			Menu::RateTranscribeCallbackFactory(rateTranscriptionItem)));
 	}
+
+	Zengram::InsertUndoSendActions(_menu.get(), leaderOrSelf);
 
 	if (!pollOptionLink.isEmpty() && leaderOrSelf && !_menu->empty()) {
 		const auto pollItemId = leaderOrSelf->fullId();

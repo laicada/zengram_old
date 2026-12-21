@@ -90,6 +90,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_chat_helpers.h"
 #include "styles/style_info.h"
+#include "zengram/zengram_settings.h"
+
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
@@ -530,9 +532,11 @@ void BuildPremiumSection(SectionBuilder &builder) {
 	builder.addPremiumButton({
 		.id = u"main/credits"_q,
 		.title = tr::lng_settings_credits(),
-		.label = session->credits().balanceValue(
-		) | rpl::map([](CreditsAmount c) {
-			return c
+		.label = rpl::combine(
+			session->credits().balanceValue(),
+			::Zengram::EnabledValue(::Zengram::Option::StreamerMode)
+		) | rpl::map([](CreditsAmount c, bool streaming) {
+			return (c && !streaming)
 				? Lang::FormatCreditsAmountToShort(c).string
 				: QString();
 		}),
@@ -549,9 +553,13 @@ void BuildPremiumSection(SectionBuilder &builder) {
 		.id = u"main/currency"_q,
 		.title = tr::lng_settings_currency(),
 		.icon = { &st::menuIconTon },
-		.label = session->credits().tonBalanceValue(
-		) | rpl::map([](CreditsAmount c) {
-			return c ? Lang::FormatCreditsAmountToShort(c).string : u""_q;
+		.label = rpl::combine(
+			session->credits().tonBalanceValue(),
+			::Zengram::EnabledValue(::Zengram::Option::StreamerMode)
+		) | rpl::map([](CreditsAmount c, bool streaming) {
+			return (c && !streaming)
+				? Lang::FormatCreditsAmountToShort(c).string
+				: u""_q;
 		}),
 		.onClick = [=] {
 			controller->setPremiumRef("settings");
