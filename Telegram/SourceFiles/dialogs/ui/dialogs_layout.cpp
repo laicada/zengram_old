@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/unread_badge.h"
 #include "ui/unread_badge_paint.h"
 #include "ui/unread_counter_format.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_dialogs.h"
 #include "styles/style_dialogs_layout.h"
@@ -469,7 +470,9 @@ void PaintRow(
 		base::flags<Flag> flags,
 		PaintItemCallback &&paintItemCallback) {
 	const auto supportMode = entry->session().supportMode();
-	if (supportMode) {
+	// Zengram: streamer mode hides drafts and message previews.
+	const auto streaming = Zengram::Streaming() && !fakeRow;
+	if (supportMode || streaming) {
 		draft = nullptr;
 	}
 
@@ -830,7 +833,9 @@ void PaintRow(
 			PaintDialogDate(p, entry, fakeRow, date, rectForName, context);
 		}
 
-		paintItemCallback(nameleft, namewidth);
+		if (!streaming) {
+			paintItemCallback(nameleft, namewidth);
+		}
 	} else {
 		if (hintDateShown) {
 			PaintDialogDate(p, entry, fakeRow, date, rectForName, context);

@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
 
+#include "zengram/zengram_settings.h"
+#include "zengram/zengram_version.h"
+
 #include "api/api_news_feed.h"
 #include "apiwrap.h"
 #include "base/event_filter.h"
@@ -385,18 +388,13 @@ MainMenu::MainMenu(
 	parentResized();
 
 	_telegram->setMarkedText(tr::link(
-		AppName.utf16(),
+		u"ZenGram Desktop "_q + QString::fromLatin1(ZengramVersionStr),
 		u"https://github.com/laicada/zengram"_q));
 	_telegram->setLinksTrusted();
-	// The canary version is too long for the "Version {version}" form.
+	// Zengram: our name and version above, the Telegram Desktop one below.
 	_version->setMarkedText(
 		tr::link(
-			Core::BuildIsCanary
-				? currentVersionShortText()
-				: tr::lng_settings_current_version(
-					tr::now,
-					lt_version,
-					currentVersionShortText()),
+			u"Telegram Desktop "_q + currentVersionShortText(),
 			1) // Link 1.
 		.append(QChar(' '))
 		.append(QChar(8211))
@@ -845,6 +843,30 @@ void MainMenu::setupMenu() {
 			&_controller->window(),
 			toggle);
 	}, _nightThemeToggle->lifetime());
+
+	// Zengram: quick switches for ghost and streamer modes.
+	const auto ghost = addAction(
+		rpl::single(Zengram::Tr("Ghost mode", "Режим призрака")),
+		{ &st::menuIconStealth }
+	)->toggleOn(Zengram::GhostActiveValue());
+	ghost->toggledChanges(
+	) | rpl::filter([=](bool active) {
+		return (active != Zengram::GhostActive());
+	}) | rpl::on_next([=](bool active) {
+		Zengram::SetGhostActive(active);
+	}, ghost->lifetime());
+
+	using ZengramOption = Zengram::Option;
+	const auto streamer = addAction(
+		rpl::single(Zengram::Tr("Streamer mode", "Режим стримера")),
+		{ &st::menuIconStartStream }
+	)->toggleOn(Zengram::EnabledValue(ZengramOption::StreamerMode));
+	streamer->toggledChanges(
+	) | rpl::filter([=](bool enabled) {
+		return (enabled != Zengram::Enabled(ZengramOption::StreamerMode));
+	}) | rpl::on_next([=](bool enabled) {
+		Zengram::SetEnabled(ZengramOption::StreamerMode, enabled);
+	}, streamer->lifetime());
 
 	Core::App().settings().systemDarkModeValue(
 	) | rpl::on_next([=](std::optional<bool> darkMode) {

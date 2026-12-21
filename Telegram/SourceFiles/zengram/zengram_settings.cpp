@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/main_window.h"
 #include "window/window_controller.h"
 
+#include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSaveFile>
@@ -52,6 +53,20 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::SearchFilters, "search_filters", false },
 	OptionInfo{ Option::TranslateOwn, "translate_own", false },
 	OptionInfo{ Option::LocalTranscribe, "local_transcribe", false },
+	OptionInfo{ Option::StreamerMode, "streamer_mode", false },
+	OptionInfo{ Option::GhostAutoOffline, "ghost_auto_offline", false },
+	OptionInfo{ Option::GhostReadOnAction, "ghost_read_on_action", false },
+	OptionInfo{ Option::GhostSchedule, "ghost_schedule", false },
+	OptionInfo{ Option::GhostStoriesAsk, "ghost_stories_ask", false },
+	OptionInfo{ Option::StripMetadata, "strip_metadata", false },
+};
+
+constexpr auto kGhostOptions = std::array{
+	Option::GhostRead,
+	Option::GhostOnline,
+	Option::GhostTyping,
+	Option::GhostStories,
+	Option::GhostAutoOffline,
 };
 
 constexpr auto kDefaultQuietFrom = 23 * 60;
@@ -67,6 +82,7 @@ struct State {
 	rpl::variable<QString> keywords;
 	QStringList keywordsList;
 	QString translateTo;
+	QStringList ghostSaved; // Keys of ghost options to bring back.
 };
 
 void ParseKeywords(State &state) {
@@ -114,6 +130,9 @@ void Load(State &state) {
 	state.keywords = object.value(u"keywords"_q).toString();
 	ParseKeywords(state);
 	state.translateTo = object.value(u"translate_to"_q).toString();
+	for (const auto &key : object.value(u"ghost_saved"_q).toArray()) {
+		state.ghostSaved.push_back(key.toString());
+	}
 }
 
 [[nodiscard]] State &Loaded() {
@@ -142,6 +161,9 @@ void Save() {
 	object.insert(u"quiet_to"_q, Loaded().quietTo.current());
 	object.insert(u"keywords"_q, Loaded().keywords.current());
 	object.insert(u"translate_to"_q, Loaded().translateTo);
+	object.insert(
+		u"ghost_saved"_q,
+		QJsonArray::fromStringList(Loaded().ghostSaved));
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto file = QSaveFile(SettingsPath());
 	if (file.open(QIODevice::WriteOnly)) {
@@ -268,6 +290,19 @@ void StartApp() {
 	EnabledValue(
 		Option::WindowOnTop
 	) | rpl::on_next(ApplyWindowOnTop, usage.lifetime);
+
+	// Streamer mode changes what the chat list paints: repaint everything.
+	EnabledValue(
+		Option::StreamerMode
+	) | rpl::skip(1) | rpl::on_next([] {
+		Core::App().enumerateWindows([](not_null<Window::Controller*> w) {
+			const auto widget = w->widget();
+			widget->update();
+			for (const auto child : widget->findChildren<QWidget*>()) {
+				child->update();
+			}
+		});
+	}, usage.lifetime);
 }
 
 rpl::producer<int> UsageTodayValue() {
@@ -296,6 +331,54 @@ void SetEnabled(Option option, bool enabled) {
 
 rpl::producer<bool> EnabledValue(Option option) {
 	return Value(option).value();
+}
+
+bool GhostActive() {
+	return ranges::any_of(kGhostOptions, Enabled);
+}
+
+rpl::producer<int> GhostCountValue() {
+	return rpl::combine(
+		EnabledValue(Option::GhostRead),
+		EnabledValue(Option::GhostOnline),
+		EnabledValue(Option::GhostTyping),
+		EnabledValue(Option::GhostStories),
+		EnabledValue(Option::GhostAutoOffline)
+	) | rpl::map([](bool a, bool b, bool c, bool d, bool e) {
+		return int(a) + int(b) + int(c) + int(d) + int(e);
+	}) | rpl::distinct_until_changed();
+}
+
+rpl::producer<bool> GhostActiveValue() {
+	return GhostCountValue(
+	) | rpl::map(rpl::mappers::_1 > 0) | rpl::distinct_until_changed();
+}
+
+void SetGhostActive(bool active) {
+	if (GhostActive() == active) {
+		return;
+	}
+	auto &state = Loaded();
+	const auto keyOf = [](Option option) {
+		const auto i = ranges::find(kOptions, option, &OptionInfo::option);
+		return QString::fromLatin1(i->key);
+	};
+	if (!active) {
+		state.ghostSaved.clear();
+		for (const auto option : kGhostOptions) {
+			if (Enabled(option)) {
+				state.ghostSaved.push_back(keyOf(option));
+			}
+		}
+	}
+	for (const auto option : kGhostOptions) {
+		const auto on = active
+			&& (state.ghostSaved.isEmpty()
+				|| state.ghostSaved.contains(keyOf(option)));
+		// Set the value directly to save the file only once.
+		Value(option) = on;
+	}
+	Save();
 }
 
 int QuietFrom() {

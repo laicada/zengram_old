@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session_settings.h"
 #include "ui/text/format_values.h" // Ui::FormatPhone
 #include "ui/text/text_utilities.h"
+#include "zengram/zengram_settings.h"
 
 namespace Info {
 namespace Profile {
@@ -129,9 +130,15 @@ rpl::producer<TextWithEntities> PhoneValue(not_null<UserData*> user) {
 		Countries::Instance().updated(),
 		user->session().changes().peerFlagsValue(
 			user,
-			UpdateFlag::PhoneNumber) | rpl::to_empty
+			UpdateFlag::PhoneNumber) | rpl::to_empty,
+		Zengram::EnabledValue(
+			Zengram::Option::StreamerMode
+		) | rpl::skip(1) | rpl::to_empty
 	) | rpl::map([=] {
-		return tr::marked(Ui::FormatPhone(user->phone()));
+		// Zengram: streamer mode hides phone numbers.
+		return (Zengram::Streaming() && !user->phone().isEmpty())
+			? tr::marked(Zengram::Tr("Hidden", "Скрыт"))
+			: tr::marked(Ui::FormatPhone(user->phone()));
 	});
 }
 

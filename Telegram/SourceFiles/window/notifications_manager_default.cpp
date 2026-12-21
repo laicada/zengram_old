@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/power_saving.h"
 #include "ui/ui_utility.h"
 #include "window/window_controller.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_dialogs.h"
 #include "styles/style_layers.h"
@@ -1120,6 +1121,7 @@ bool Notification::canReply() const {
 	return !_hideReplyButton
 		&& (_item != nullptr)
 		&& !Core::App().passcodeLocked()
+		&& !Zengram::Streaming()
 		&& (Core::App().settings().notifyView()
 			<= Core::Settings::NotifyView::ShowPreview);
 }

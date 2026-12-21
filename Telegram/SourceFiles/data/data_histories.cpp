@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "window/notifications_manager.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_ghost.h"
 #include "zengram/zengram_send.h"
 
 namespace Data {
@@ -1233,6 +1234,7 @@ int Histories::sendPreparedMessage(
 					const MTP::Response &response) {
 				api->applyUpdates(result, randomId);
 				done(result, response);
+				Zengram::AfterSent(history);
 				finish();
 			}).fail([=](
 					const MTP::Error &error,

@@ -15,8 +15,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/layers/show.h"
 #include "ui/text/text_utilities.h"
 #include "ui/toast/toast.h"
+#include "ui/widgets/menu/menu_action.h"
+#include "ui/widgets/menu/menu_separator.h"
+#include "ui/widgets/popup_menu.h"
 #include "window/window_controller.h"
 #include "zengram/zengram_settings.h"
+
+#include "styles/style_menu_icons.h"
 
 namespace Zengram {
 namespace {
@@ -40,6 +45,8 @@ struct State {
 	return result;
 }
 
+void HideToastIfDone();
+
 void Fire(uint64 randomId) {
 	auto &state = Instance();
 	const auto i = ranges::find(state.pending, randomId, &Pending::randomId);
@@ -51,25 +58,51 @@ void Fire(uint64 randomId) {
 	if (pending.session) {
 		pending.send();
 	}
+	HideToastIfDone();
+}
+
+[[nodiscard]] HistoryItem *LookupItem(const Pending &pending) {
+	const auto session = pending.session.get();
+	if (!session) {
+		return nullptr;
+	}
+	const auto owner = &session->data();
+	const auto id = owner->messageIdByRandomId(pending.randomId);
+	return id ? owner->message(id) : nullptr;
+}
+
+void HideToastIfDone() {
+	auto &state = Instance();
+	if (!state.pending.empty()) {
+		return;
+	} else if (const auto toast = state.toast.get()) {
+		toast->hideAnimated();
+	}
+}
+
+void Cancel(uint64 randomId) {
+	auto &state = Instance();
+	const auto i = ranges::find(state.pending, randomId, &Pending::randomId);
+	if (i == end(state.pending)) {
+		return;
+	}
+	const auto pending = std::move(*i);
+	state.pending.erase(i);
+	if (const auto item = LookupItem(pending)) {
+		item->destroy();
+	}
+	HideToastIfDone();
 }
 
 void CancelAll() {
 	auto &state = Instance();
 	auto list = base::take(state.pending);
 	for (const auto &pending : list) {
-		const auto session = pending.session.get();
-		if (!session) {
-			continue;
-		}
-		const auto owner = &session->data();
-		const auto id = owner->messageIdByRandomId(pending.randomId);
-		if (const auto item = id ? owner->message(id) : nullptr) {
+		if (const auto item = LookupItem(pending)) {
 			item->destroy();
 		}
 	}
-	if (const auto toast = state.toast.get()) {
-		toast->hideAnimated();
-	}
+	HideToastIfDone();
 }
 
 void ShowUndoToast() {
@@ -117,6 +150,57 @@ bool DelaySend(
 	});
 	ShowUndoToast();
 	return true;
+}
+
+} // namespace Zengram
+
+namespace Zengram {
+
+void InsertUndoSendActions(
+		not_null<Ui::PopupMenu*> menu,
+		HistoryItem *item) {
+	if (!item) {
+		return;
+	}
+	auto &state = Instance();
+	const auto itemId = item->fullId();
+	const auto session = &item->history()->session();
+	const auto i = ranges::find_if(state.pending, [&](const Pending &p) {
+		return (p.session.get() == session)
+			&& (session->data().messageIdByRandomId(p.randomId) == itemId);
+	});
+	if (i == end(state.pending)) {
+		return;
+	}
+	const auto randomId = i->randomId;
+	const auto count = int(state.pending.size());
+	auto position = 0;
+	const auto insert = [&](const QString &text, Fn<void()> callback) {
+		menu->insertAction(position++, base::make_unique_q<Ui::Menu::Action>(
+			menu->menu(),
+			menu->st().menu,
+			text,
+			std::move(callback),
+			&st::menuIconCancel,
+			&st::menuIconCancel));
+	};
+	insert(Tr("Cancel sending", "Отменить отправку"), [=] {
+		Cancel(randomId);
+	});
+	if (count > 1) {
+		insert(
+			Tr("Cancel all sending (%1)", "Отменить все отправки (%1)")
+				.arg(count),
+			CancelAll);
+	}
+	if (position < int(menu->items().size())) {
+		menu->insertAction(
+			position,
+			base::make_unique_q<Ui::Menu::Separator>(
+				menu->menu(),
+				menu->st().menu,
+				menu->st().menu.separator));
+	}
 }
 
 } // namespace Zengram
