@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "storage/localimageloader.h"
 
+#include "zengram/zengram_metadata.h"
+#include "zengram/zengram_settings.h"
+
 #include "api/api_sending.h"
 #include "api/api_text_entities.h"
 #include "base/random.h"
@@ -836,6 +839,26 @@ void FileLoadTask::process(ProcessArgs &&args) {
 				fullimagebytes = fullimageformat = QByteArray();
 			}
 			isAnimation = image->animated;
+		}
+
+		// Zengram: send images without EXIF, GPS and other metadata.
+		if (!isVoice) {
+			if (auto clean = Zengram::StripFileMetadata(_filepath)
+				; !clean.isEmpty()) {
+				if (_displayName.isEmpty()) {
+					_displayName = filename;
+				}
+				_content = std::move(clean);
+				_filepath = QString();
+				filesize = _content.size();
+			}
+			if (!fullimagebytes.isEmpty()
+				&& ::Zengram::Enabled(::Zengram::Option::StripMetadata)) {
+				if (auto clean = Zengram::StripImageMetadata(fullimagebytes)
+					; !clean.isEmpty()) {
+					fullimagebytes = std::move(clean);
+				}
+			}
 		}
 	} else if (animationPreparing) {
 		const auto video = std::get_if<Ui::PreparedFileInformation::Video>(

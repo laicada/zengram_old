@@ -1,0 +1,137 @@
+/*
+This file is part of Zengram, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+#include "zengram/zengram_ghost.h"
+
+#include "api/api_common.h"
+#include "apiwrap.h"
+#include "base/unixtime.h"
+#include "data/data_channel.h"
+#include "data/data_peer.h"
+#include "data/data_user.h"
+#include "history/history.h"
+#include "history/history_item.h"
+#include "lang/lang_keys.h"
+#include "main/main_session.h"
+#include "ui/layers/generic_box.h"
+#include "ui/widgets/labels.h"
+#include "window/window_session_controller.h"
+#include "zengram/zengram_settings.h"
+
+#include "styles/style_layers.h"
+
+namespace Zengram {
+namespace {
+
+constexpr auto kScheduleDelay = TimeId(12);
+constexpr auto kScheduleMediaDelay = TimeId(30);
+
+auto StoriesAllowedOnce = false;
+
+void ReadNow(not_null<History*> history) {
+	if (!Enabled(Option::GhostRead)
+		|| !Enabled(Option::GhostReadOnAction)
+		|| history->isForum()) {
+		return;
+	}
+	const auto last = history->lastServerMessage();
+	if (!last) {
+		return;
+	}
+	const auto tillId = last->id;
+	const auto api = &history->session().api();
+	if (const auto channel = history->peer->asChannel()) {
+		api->request(MTPchannels_ReadHistory(
+			channel->inputChannel(),
+			MTP_int(tillId)
+		)).send();
+	} else {
+		api->request(MTPmessages_ReadHistory(
+			history->peer->input(),
+			MTP_int(tillId)
+		)).done([=](const MTPmessages_AffectedMessages &result) {
+			history->session().api().applyAffectedMessages(
+				history->peer,
+				result);
+		}).send();
+	}
+}
+
+} // namespace
+
+void ApplyGhostSchedule(
+		Api::SendOptions &options,
+		not_null<PeerData*> peer,
+		bool withMedia) {
+	if (!Enabled(Option::GhostSchedule)
+		|| options.scheduled
+		|| options.shortcutId
+		|| options.price
+		|| options.ttlSeconds
+		|| options.suggest
+		|| peer->isSelf()) {
+		return;
+	} else if (const auto user = peer->asUser(); user && user->isBot()) {
+		return;
+	}
+	options.scheduled = base::unixtime::now()
+		+ (withMedia ? kScheduleMediaDelay : kScheduleDelay);
+}
+
+void AfterSent(not_null<History*> history) {
+	if (Enabled(Option::GhostAutoOffline)) {
+		history->session().api().request(MTPaccount_UpdateStatus(
+			MTP_bool(true)
+		)).send();
+	}
+	ReadNow(history);
+}
+
+void AfterReaction(not_null<History*> history) {
+	ReadNow(history);
+}
+
+bool AskGhostStories(
+		not_null<Window::SessionController*> controller,
+		not_null<PeerData*> peer,
+		Fn<void()> open) {
+	if (base::take(StoriesAllowedOnce)
+		|| !Enabled(Option::GhostStoriesAsk)
+		|| Enabled(Option::GhostStories)
+		|| peer->isSelf()) {
+		return false;
+	}
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(rpl::single(Tr("Ghost mode", "Режим призрака")));
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			Tr(
+				"The author will see that you viewed this story. Turn on "
+				"anonymous story viewing?",
+				"Автор увидит, что вы посмотрели историю. Включить "
+				"незаметный просмотр историй?"),
+			st::boxLabel));
+		const auto go = [=](bool ghost) {
+			if (ghost) {
+				SetEnabled(Option::GhostStories, true);
+			}
+			box->closeBox();
+			StoriesAllowedOnce = true;
+			open();
+			StoriesAllowedOnce = false;
+		};
+		box->addButton(
+			rpl::single(Tr("Turn on and open", "Включить и открыть")),
+			[=] { go(true); });
+		box->addButton(
+			rpl::single(Tr("Just open", "Просто открыть")),
+			[=] { go(false); });
+		box->addTopButton(st::boxTitleClose, [=] { box->closeBox(); });
+	}));
+	return true;
+}
+
+} // namespace Zengram

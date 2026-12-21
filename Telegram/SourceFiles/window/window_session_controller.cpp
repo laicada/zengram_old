@@ -132,6 +132,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_no_paid_token.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller_link_info.h"
+#include "zengram/zengram_ghost.h"
 
 #include "styles/style_chat_helpers.h"
 #include "styles/style_dialogs.h"
@@ -4234,6 +4235,11 @@ void SessionController::openPeerStory(
 	invalidate_weak_ptrs(&_storyOpenGuard);
 	auto &stories = session().data().stories();
 	const auto from = stories.lookup({ peer->id, storyId });
+	if (from && Zengram::AskGhostStories(this, peer, [=] {
+		openPeerStory(peer, storyId, context);
+	})) {
+		return;
+	}
 	if (from && (*from)->call()) {
 		const auto id = (*from)->fullId();
 		// Built inside a timer handler, a live viewer stalls call audio.

@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/localimageloader.h"
 #include "ui/image/image_location_factory.h"
 #include "ui/animated_icon.h"
+#include "zengram/zengram_ghost.h"
 
 #include "styles/style_chat.h"
 
@@ -1505,6 +1506,7 @@ void Reactions::send(not_null<HistoryItem*> item, bool addToRecent) {
 	}).fail([=](const MTP::Error &error) {
 		_sentRequests.remove(id);
 	}).send();
+	Zengram::AfterReaction(item->history());
 }
 
 void Reactions::poll(not_null<HistoryItem*> item, crl::time now) {

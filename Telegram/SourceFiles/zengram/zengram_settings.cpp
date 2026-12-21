@@ -54,6 +54,11 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::TranslateOwn, "translate_own", false },
 	OptionInfo{ Option::LocalTranscribe, "local_transcribe", false },
 	OptionInfo{ Option::StreamerMode, "streamer_mode", false },
+	OptionInfo{ Option::GhostAutoOffline, "ghost_auto_offline", false },
+	OptionInfo{ Option::GhostReadOnAction, "ghost_read_on_action", false },
+	OptionInfo{ Option::GhostSchedule, "ghost_schedule", false },
+	OptionInfo{ Option::GhostStoriesAsk, "ghost_stories_ask", false },
+	OptionInfo{ Option::StripMetadata, "strip_metadata", false },
 };
 
 constexpr auto kGhostOptions = std::array{
@@ -61,6 +66,7 @@ constexpr auto kGhostOptions = std::array{
 	Option::GhostOnline,
 	Option::GhostTyping,
 	Option::GhostStories,
+	Option::GhostAutoOffline,
 };
 
 constexpr auto kDefaultQuietFrom = 23 * 60;
@@ -331,15 +337,21 @@ bool GhostActive() {
 	return ranges::any_of(kGhostOptions, Enabled);
 }
 
-rpl::producer<bool> GhostActiveValue() {
+rpl::producer<int> GhostCountValue() {
 	return rpl::combine(
 		EnabledValue(Option::GhostRead),
 		EnabledValue(Option::GhostOnline),
 		EnabledValue(Option::GhostTyping),
-		EnabledValue(Option::GhostStories)
-	) | rpl::map([](bool a, bool b, bool c, bool d) {
-		return a || b || c || d;
+		EnabledValue(Option::GhostStories),
+		EnabledValue(Option::GhostAutoOffline)
+	) | rpl::map([](bool a, bool b, bool c, bool d, bool e) {
+		return int(a) + int(b) + int(c) + int(d) + int(e);
 	}) | rpl::distinct_until_changed();
+}
+
+rpl::producer<bool> GhostActiveValue() {
+	return GhostCountValue(
+	) | rpl::map(rpl::mappers::_1 > 0) | rpl::distinct_until_changed();
 }
 
 void SetGhostActive(bool active) {

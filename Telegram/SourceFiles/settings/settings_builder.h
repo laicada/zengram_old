@@ -79,6 +79,12 @@ struct SectionMeta {
 	Type parentId;
 	not_null<const tr::phrase<>*> title;
 	not_null<const style::icon*> icon;
+
+	// Zengram: a title that is not in the language packs, used instead of
+	// the phrase when set.
+	Fn<QString()> customTitle;
+
+	[[nodiscard]] QString titleText() const;
 };
 
 class SearchRegistry {

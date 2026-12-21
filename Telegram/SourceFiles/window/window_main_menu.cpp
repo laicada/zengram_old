@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_main_menu.h"
 
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_version.h"
 
 #include "api/api_news_feed.h"
 #include "apiwrap.h"
@@ -387,18 +388,13 @@ MainMenu::MainMenu(
 	parentResized();
 
 	_telegram->setMarkedText(tr::link(
-		AppName.utf16(),
+		u"ZenGram Desktop "_q + QString::fromLatin1(ZengramVersionStr),
 		u"https://github.com/laicada/zengram"_q));
 	_telegram->setLinksTrusted();
-	// The canary version is too long for the "Version {version}" form.
+	// Zengram: our name and version above, the Telegram Desktop one below.
 	_version->setMarkedText(
 		tr::link(
-			Core::BuildIsCanary
-				? currentVersionShortText()
-				: tr::lng_settings_current_version(
-					tr::now,
-					lt_version,
-					currentVersionShortText()),
+			u"Telegram Desktop "_q + currentVersionShortText(),
 			1) // Link 1.
 		.append(QChar(' '))
 		.append(QChar(8211))
