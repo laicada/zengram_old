@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
 
+#include "zengram/zengram_settings.h"
+
 #include "api/api_news_feed.h"
 #include "apiwrap.h"
 #include "base/event_filter.h"
@@ -845,6 +847,30 @@ void MainMenu::setupMenu() {
 			&_controller->window(),
 			toggle);
 	}, _nightThemeToggle->lifetime());
+
+	// Zengram: quick switches for ghost and streamer modes.
+	const auto ghost = addAction(
+		rpl::single(Zengram::Tr("Ghost mode", "Режим призрака")),
+		{ &st::menuIconStealth }
+	)->toggleOn(Zengram::GhostActiveValue());
+	ghost->toggledChanges(
+	) | rpl::filter([=](bool active) {
+		return (active != Zengram::GhostActive());
+	}) | rpl::on_next([=](bool active) {
+		Zengram::SetGhostActive(active);
+	}, ghost->lifetime());
+
+	using ZengramOption = Zengram::Option;
+	const auto streamer = addAction(
+		rpl::single(Zengram::Tr("Streamer mode", "Режим стримера")),
+		{ &st::menuIconStartStream }
+	)->toggleOn(Zengram::EnabledValue(ZengramOption::StreamerMode));
+	streamer->toggledChanges(
+	) | rpl::filter([=](bool enabled) {
+		return (enabled != Zengram::Enabled(ZengramOption::StreamerMode));
+	}) | rpl::on_next([=](bool enabled) {
+		Zengram::SetEnabled(ZengramOption::StreamerMode, enabled);
+	}, streamer->lifetime());
 
 	Core::App().settings().systemDarkModeValue(
 	) | rpl::on_next([=](std::optional<bool> darkMode) {

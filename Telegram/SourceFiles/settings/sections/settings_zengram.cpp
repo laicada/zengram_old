@@ -155,6 +155,29 @@ void BuildGhostSection(SectionBuilder &builder) {
 		"приложения Telegram с вашим аккаунтом это не влияет.")));
 }
 
+void BuildStreamerSection(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/streamer"_q,
+		.title = rpl::single(Tr("Streamer mode", "Режим стримера")),
+		.keywords = { u"streamer"_q, u"stream"_q, u"privacy"_q },
+	});
+	AddToggle(
+		builder,
+		"streamer_mode",
+		Option::StreamerMode,
+		Tr("Streamer mode", "Режим стримера"),
+		{ u"streamer"_q, u"stream"_q, u"phone"_q });
+	builder.addSkip();
+	builder.addDividerText(rpl::single(Tr(
+		"Hides message text in the chat list and in notifications, "
+		"phone numbers and your balances, so that nothing private gets "
+		"on screen while you stream. Also in the main menu.",
+		"Скрывает текст сообщений в списке чатов и в уведомлениях, "
+		"номера телефонов и ваши балансы, чтобы на стриме не попало "
+		"ничего личного. Переключатель есть и в боковом меню.")));
+}
+
 void BuildHistorySection(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle({
@@ -386,6 +409,7 @@ void BuildOtherSection(SectionBuilder &builder) {
 
 void BuildZengramSectionContent(SectionBuilder &builder) {
 	BuildGhostSection(builder);
+	BuildStreamerSection(builder);
 	BuildHistorySection(builder);
 	BuildMessagesSection(builder);
 	BuildChatsSection(builder);

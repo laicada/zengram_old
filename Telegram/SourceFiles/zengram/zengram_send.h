@@ -7,6 +7,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 class History;
+class HistoryItem;
+
+namespace Ui {
+class PopupMenu;
+} // namespace Ui
 
 namespace Zengram {
 
@@ -17,5 +22,11 @@ namespace Zengram {
 	not_null<History*> history,
 	uint64 randomId,
 	Fn<void()> send);
+
+// Puts "Cancel sending" (and "Cancel all" when several messages are held)
+// on top of the context menu of a message that undo send still holds.
+void InsertUndoSendActions(
+	not_null<Ui::PopupMenu*> menu,
+	HistoryItem *item);
 
 } // namespace Zengram

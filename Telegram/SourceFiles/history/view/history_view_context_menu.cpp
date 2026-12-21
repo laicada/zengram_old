@@ -118,6 +118,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_history.h"
 #include "zengram/zengram_peers.h"
+#include "zengram/zengram_send.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -2093,6 +2094,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
 
 	// Build the full message menu.
 	FillContextMenuItems(result, list, request, hasPollOption);
+	Zengram::InsertUndoSendActions(result.get(), item);
 
 	if (item) {
 		const auto media = item->media();
