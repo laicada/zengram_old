@@ -6,6 +6,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "zengram/zengram_settings.h"
 
+#include "zengram/zengram_updater.h"
+
 #include "base/timer.h"
 #include "core/application.h"
 #include "lang/lang_instance.h"
@@ -59,6 +61,7 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::GhostSchedule, "ghost_schedule", false },
 	OptionInfo{ Option::GhostStoriesAsk, "ghost_stories_ask", false },
 	OptionInfo{ Option::StripMetadata, "strip_metadata", false },
+	OptionInfo{ Option::AutoUpdate, "auto_update", true },
 };
 
 constexpr auto kGhostOptions = std::array{
@@ -286,6 +289,7 @@ void StartApp() {
 	LoadUsage(usage);
 	usage.timer = std::make_unique<base::Timer>(UsageTick);
 	usage.timer->callEach(kUsageTick);
+	Updater::Start();
 
 	EnabledValue(
 		Option::WindowOnTop

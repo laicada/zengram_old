@@ -341,7 +341,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          V=$(grep -oP 'AppVersionStr = "\K[^"]+' "$TBUILD/$REPO_NAME/Telegram/SourceFiles/core/version.h")
+          V=$(grep -oP 'ZengramVersionStr = "\K[^"]+' "$TBUILD/$REPO_NAME/Telegram/SourceFiles/zengram/zengram_version.h")
           echo "version=$V" >> $GITHUB_OUTPUT
 
       - name: Package.
@@ -375,12 +375,3 @@ jobs:
           files: |
             dist/Zengram-setup-x64-*.exe
             dist/Zengram-portable-x64-*.zip
-
-  telegram:
-    name: Telegram post
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    uses: ./.github/workflows/telegram-release.yml
-    with:
-      tag: ${{ github.ref_name }}
-    secrets: inherit

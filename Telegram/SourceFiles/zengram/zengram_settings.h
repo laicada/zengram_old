@@ -38,6 +38,7 @@ enum class Option {
 	GhostSchedule,    // Send through the schedule, so as not to go online.
 	GhostStoriesAsk,  // Offer ghost mode before opening stories.
 	StripMetadata,    // Remove EXIF and other metadata from sent images.
+	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 
 [[nodiscard]] bool Enabled(Option option);

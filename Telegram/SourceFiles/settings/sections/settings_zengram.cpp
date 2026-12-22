@@ -6,6 +6,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/sections/settings_zengram.h"
 
+#include "core/version.h"
 #include "lang/lang_keys.h"
 #include "settings/sections/settings_main.h"
 #include "settings/settings_builder.h"
@@ -23,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_updater.h"
 #include "zengram/zengram_theme_editor.h"
 
 #include "styles/style_boxes.h"
@@ -621,6 +623,59 @@ void BuildAppearanceCategory(SectionBuilder &builder) {
 	builder.addSkip();
 }
 
+void BuildUpdatesSection(SectionBuilder &builder) {
+	using namespace ::Zengram::Updater;
+	const auto controller = builder.controller();
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"zengram/updates"_q,
+		.title = rpl::single(Tr("Updates", "Обновления")),
+		.keywords = { u"update"_q, u"version"_q },
+	});
+	AddToggle(
+		builder,
+		"auto_update",
+		Option::AutoUpdate,
+		Tr("Check for updates automatically", "Проверять обновления"),
+		{ u"update"_q, u"auto"_q });
+	builder.addButton({
+		.id = u"zengram/check_update"_q,
+		.title = Value() | rpl::map([](const Status &status) {
+			return HasUpdate(status)
+				? ButtonText(status)
+				: Tr("Check for updates", "Проверить обновления");
+		}),
+		.st = &st::settingsButtonNoIcon,
+		.label = Value() | rpl::map([](const Status &status) {
+			switch (status.state) {
+			case State::Checking:
+				return Tr("Checking...", "Проверка...");
+			case State::Latest:
+				return Tr("Latest version", "Последняя версия");
+			case State::Available:
+				return status.version;
+			case State::Failed:
+				return status.error;
+			}
+			return QString();
+		}),
+		.onClick = [=] {
+			if (HasUpdate(Current())) {
+				ShowUpdateBox(controller->uiShow());
+			} else {
+				Check();
+			}
+		},
+		.keywords = { u"update"_q, u"version"_q },
+	});
+	builder.addSkip();
+	builder.addDividerText(rpl::single(Tr(
+		"Zengram %1, based on Telegram Desktop %2.",
+		"Zengram %1, основан на Telegram Desktop %2.").arg(
+			CurrentVersion(),
+			QString::fromLatin1(AppVersionStr))));
+}
+
 // --- Accounts and data ---
 
 void BuildAccountsCategory(SectionBuilder &builder) {
@@ -644,6 +699,7 @@ void BuildAccountsCategory(SectionBuilder &builder) {
 		"Zengram settings are common to all accounts.",
 		"В Zengram можно добавить до 32 аккаунтов — через боковое меню. "
 		"Настройки Zengram общие для всех аккаунтов.");
+	BuildUpdatesSection(builder);
 }
 
 // --- Network ---

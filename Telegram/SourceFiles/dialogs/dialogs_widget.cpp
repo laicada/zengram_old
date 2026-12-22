@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_widget.h"
 
 #include "zengram/zengram_search.h"
+#include "zengram/zengram_updater.h"
 
 #include "api/api_authorizations.h"
 #include "api/api_chat_filters.h"
@@ -532,6 +533,10 @@ Widget::Widget(
 			checkUpdateStatus();
 		}, lifetime());
 	}
+	Zengram::Updater::Value(
+	) | rpl::on_next([=] {
+		checkZengramUpdate();
+	}, lifetime());
 
 	_cancelSearch->setClickedCallback([=] {
 		cancelSearch({ .jumpBackToSearchedChat = true });
@@ -1925,6 +1930,9 @@ void Widget::updateControlsVisibility(bool fast) {
 	if (_updateTelegram) {
 		_updateTelegram->show();
 	}
+	if (_updateZengram) {
+		_updateZengram->show();
+	}
 	_searchControls->setVisible(
 		!_openedFolder && !_openedForum && !_openedCommunity);
 	if (_moreChatsBar) {
@@ -2688,6 +2696,39 @@ void Widget::checkUpdateStatus() {
 	updateControlsGeometry();
 }
 
+void Widget::checkZengramUpdate() {
+	using namespace Zengram::Updater;
+	if (_layout == Layout::Child) {
+		return;
+	}
+	const auto status = Current();
+	if (!HasUpdate(status)) {
+		if (!_updateZengram) {
+			return;
+		}
+		_updateZengram.destroy();
+	} else if (_updateZengram) {
+		_updateZengram->setText(ButtonText(status));
+		return;
+	} else {
+		_updateZengram.create(
+			this,
+			ButtonText(status),
+			st::dialogsUpdateButton,
+			st::dialogsInstallUpdate,
+			st::dialogsInstallUpdateOver,
+			true);
+		_updateZengram->setVisible(!_showAnimation);
+		_updateZengram->setClickedCallback([=] {
+			ShowUpdateBox(controller()->uiShow());
+		});
+		if (_connecting) {
+			_connecting->raise();
+		}
+	}
+	updateControlsGeometry();
+}
+
 void Widget::setInnerFocus(bool unfocusSearch) {
 	if (_childList) {
 		_childList->setInnerFocus();
@@ -2958,6 +2999,9 @@ void Widget::showAnimated(
 
 	if (_updateTelegram) {
 		_updateTelegram->hide();
+	}
+	if (_updateZengram) {
+		_updateZengram->hide();
 	}
 	if (_connecting) {
 		_connecting->setForceHidden(true);
@@ -4858,6 +4902,7 @@ void Widget::updateControlsGeometry() {
 		}
 	};
 	putBottomButton(_updateTelegram);
+	putBottomButton(_updateZengram);
 	putBottomButton(_downloadBar);
 	putBottomButton(_loadMoreChats);
 	if (_connecting) {
