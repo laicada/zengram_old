@@ -380,6 +380,9 @@ void Tray::addAction(rpl::producer<QString> text, Fn<void()> &&callback) {
 void Tray::showTrayMessage() const {
 }
 
+void Tray::showZengramMessage(const QString &text) const {
+}
+
 bool Tray::hasTrayMessageSupport() const {
 	return false;
 }

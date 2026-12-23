@@ -55,6 +55,7 @@ public:
 	void addSeparator();
 
 	void showTrayMessage() const;
+	void showZengramMessage(const QString &text) const;
 	[[nodiscard]] bool hasTrayMessageSupport() const;
 
 	[[nodiscard]] rpl::lifetime &lifetime();

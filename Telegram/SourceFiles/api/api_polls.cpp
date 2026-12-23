@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 
 #include "styles/style_polls.h"
+#include "zengram/zengram_ghost.h"
 
 namespace {
 
@@ -224,6 +225,7 @@ void Polls::create(
 		SendAction action,
 		Fn<void()> done,
 		Fn<void(bool fileReferenceExpired)> fail) {
+	Zengram::ApplyGhostSchedule(action.options, action.history->peer, false);
 	auto starsPaid = 0;
 	auto sendFlags = PrepareSendMedia(_session, action, starsPaid);
 	const auto history = action.history;

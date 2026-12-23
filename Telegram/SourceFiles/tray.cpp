@@ -123,6 +123,10 @@ void Tray::updateIconCounters() {
 	_tray.updateIcon();
 }
 
+void Tray::showZengramMessage(const QString &text) const {
+	_tray.showZengramMessage(text);
+}
+
 rpl::producer<> Tray::aboutToShowRequests() const {
 	return _tray.aboutToShowRequests();
 }

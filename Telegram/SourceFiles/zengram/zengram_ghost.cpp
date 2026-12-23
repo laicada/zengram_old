@@ -29,7 +29,17 @@ namespace {
 constexpr auto kScheduleDelay = TimeId(12);
 constexpr auto kScheduleMediaDelay = TimeId(30);
 
+
+// Undo send holds the request, the schedule should still be in future then.
+constexpr auto kUndoSendDelay = TimeId(5);
+
 auto StoriesAllowedOnce = false;
+
+[[nodiscard]] TimeId ScheduleIn(TimeId delay) {
+	return base::unixtime::now()
+		+ delay
+		+ (Enabled(Option::UndoSend) ? kUndoSendDelay : 0);
+}
 
 void ReadNow(not_null<History*> history) {
 	if (!Enabled(Option::GhostRead)
@@ -72,13 +82,26 @@ void ApplyGhostSchedule(
 		|| options.price
 		|| options.ttlSeconds
 		|| options.suggest
-		|| peer->isSelf()) {
+		|| options.welcomeTemplate
+		|| !options.stakeSeedHash.isEmpty()
+		|| peer->isSelf()
+		|| peer->isMonoforum()
+		|| peer->starsPerMessageChecked()) {
 		return;
 	} else if (const auto user = peer->asUser(); user && user->isBot()) {
 		return;
 	}
-	options.scheduled = base::unixtime::now()
-		+ (withMedia ? kScheduleMediaDelay : kScheduleDelay);
+	options.scheduled = ScheduleIn(withMedia
+		? kScheduleMediaDelay
+		: kScheduleDelay);
+}
+
+void RefreshGhostSchedule(Api::SendOptions &options) {
+	if (Enabled(Option::GhostSchedule) && options.scheduled) {
+		options.scheduled = std::max(
+			options.scheduled,
+			ScheduleIn(kScheduleDelay));
+	}
 }
 
 void AfterSent(not_null<History*> history) {

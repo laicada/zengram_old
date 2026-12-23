@@ -7,10 +7,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_send.h"
 
 #include "base/call_delayed.h"
+#include "base/unixtime.h"
 #include "core/application.h"
 #include "data/data_session.h"
 #include "history/history.h"
 #include "history/history_item.h"
+#include "history/history_item_components.h"
 #include "main/main_session.h"
 #include "ui/layers/show.h"
 #include "ui/text/text_utilities.h"
@@ -28,16 +30,25 @@ namespace {
 
 constexpr auto kUndoDelay = crl::time(5000);
 
+// Messages scheduled further than that can be deleted without any hurry.
+constexpr auto kHoldScheduledTill = TimeId(60);
+
 struct Pending {
+	uint64 id = 0;
 	uint64 randomId = 0;
 	base::weak_ptr<Main::Session> session;
-	Fn<void()> send;
+	PeerId peerId = 0;
+	std::vector<FullMsgId> items;
+	HeldSend held;
 };
 
 struct State {
 	std::vector<Pending> pending;
-	base::flat_set<uint64> delayed;
+	base::flat_set<std::pair<uint64, FullMsgId>> delayed;
 	base::weak_ptr<Ui::Toast::Instance> toast;
+	uint64 autoincrement = 0;
+	int unanswered = 0;
+	bool quitting = false;
 };
 
 [[nodiscard]] State &Instance() {
@@ -45,30 +56,17 @@ struct State {
 	return result;
 }
 
-void HideToastIfDone();
-
-void Fire(uint64 randomId) {
-	auto &state = Instance();
-	const auto i = ranges::find(state.pending, randomId, &Pending::randomId);
-	if (i == end(state.pending)) {
-		return;
+[[nodiscard]] std::vector<not_null<HistoryItem*>> LookupItems(
+		const Pending &pending) {
+	auto result = std::vector<not_null<HistoryItem*>>();
+	if (const auto session = pending.session.get()) {
+		for (const auto &id : pending.items) {
+			if (const auto item = session->data().message(id)) {
+				result.push_back(item);
+			}
+		}
 	}
-	auto pending = std::move(*i);
-	state.pending.erase(i);
-	if (pending.session) {
-		pending.send();
-	}
-	HideToastIfDone();
-}
-
-[[nodiscard]] HistoryItem *LookupItem(const Pending &pending) {
-	const auto session = pending.session.get();
-	if (!session) {
-		return nullptr;
-	}
-	const auto owner = &session->data();
-	const auto id = owner->messageIdByRandomId(pending.randomId);
-	return id ? owner->message(id) : nullptr;
+	return result;
 }
 
 void HideToastIfDone() {
@@ -80,29 +78,108 @@ void HideToastIfDone() {
 	}
 }
 
-void Cancel(uint64 randomId) {
-	auto &state = Instance();
-	const auto i = ranges::find(state.pending, randomId, &Pending::randomId);
-	if (i == end(state.pending)) {
+void CancelTaken(const Pending &pending) {
+	const auto session = pending.session.get();
+	if (!session) {
 		return;
 	}
-	const auto pending = std::move(*i);
+	const auto items = LookupItems(pending);
+	if (!items.empty()) {
+		session->data().destroyMessagesWithCacheCleanup(items);
+	}
+	if (pending.randomId) {
+		session->data().unregisterMessageRandomId(pending.randomId);
+	}
+	pending.held.cancelled();
+	session->data().sendHistoryChangeNotifications();
+}
+
+void SendTaken(Pending &&pending) {
+	const auto session = pending.session.get();
+	if (!session) {
+		return;
+	} else if (!pending.items.empty() && LookupItems(pending).empty()) {
+		// The user has deleted the message while it was held.
+		CancelTaken(pending);
+		return;
+	}
+	auto replyTo = pending.held.replyTo;
+	const auto target = replyTo.messageId;
+	if (target.peer == pending.peerId && IsClientMsgId(target.msg)) {
+		const auto item = session->data().message(target);
+		if (!item || !item->isSending()) {
+			// The replied message was cancelled or failed to send.
+			replyTo = FullReplyTo{
+				.messageId = (replyTo.topicRootId
+					? FullMsgId(target.peer, replyTo.topicRootId)
+					: FullMsgId()),
+				.topicRootId = replyTo.topicRootId,
+				.monoforumPeerId = replyTo.monoforumPeerId,
+			};
+		}
+	}
+	++Instance().unanswered;
+	pending.held.send(replyTo);
+}
+
+[[nodiscard]] std::optional<Pending> Take(uint64 id) {
+	auto &state = Instance();
+	const auto i = ranges::find(state.pending, id, &Pending::id);
+	if (i == end(state.pending)) {
+		return std::nullopt;
+	}
+	auto result = std::move(*i);
 	state.pending.erase(i);
-	if (const auto item = LookupItem(pending)) {
-		item->destroy();
+	return result;
+}
+
+void Fire(uint64 id) {
+	if (auto pending = Take(id)) {
+		SendTaken(std::move(*pending));
+		HideToastIfDone();
+	}
+}
+
+void FireAll(not_null<History*> history) {
+	auto ids = std::vector<uint64>();
+	for (const auto &pending : Instance().pending) {
+		if (pending.session.get() == &history->session()
+			&& pending.peerId == history->peer->id) {
+			ids.push_back(pending.id);
+		}
+	}
+	for (const auto id : ids) {
+		Fire(id);
+	}
+}
+
+void Cancel(uint64 id) {
+	if (const auto pending = Take(id)) {
+		CancelTaken(*pending);
+		HideToastIfDone();
+	}
+}
+
+void CancelAll() {
+	for (const auto &pending : base::take(Instance().pending)) {
+		CancelTaken(pending);
 	}
 	HideToastIfDone();
 }
 
-void CancelAll() {
-	auto &state = Instance();
-	auto list = base::take(state.pending);
-	for (const auto &pending : list) {
-		if (const auto item = LookupItem(pending)) {
-			item->destroy();
-		}
+[[nodiscard]] bool ShouldHold(
+		not_null<History*> history,
+		const SendItems &items) {
+	if (!Enabled(Option::UndoSend) || Core::Quitting()) {
+		return false;
+	} else if (items.ids.empty()) {
+		return items.withoutItems;
 	}
-	HideToastIfDone();
+	const auto item = history->owner().message(items.ids.front());
+	return item
+		&& !item->isBusinessShortcut()
+		&& (!item->isScheduled()
+			|| item->date() <= base::unixtime::now() + kHoldScheduledTill);
 }
 
 void ShowUndoToast() {
@@ -129,32 +206,93 @@ void ShowUndoToast() {
 
 } // namespace
 
+QString SendCancelledError() {
+	return u"ZENGRAM_SEND_CANCELLED"_q;
+}
+
 bool DelaySend(
 		not_null<History*> history,
 		uint64 randomId,
-		Fn<void()> send) {
+		SendItems items,
+		HeldSend held) {
 	auto &state = Instance();
-	if (!Enabled(Option::UndoSend)
-		|| !randomId
-		|| !state.delayed.emplace(randomId).second) {
+	const auto session = &history->session();
+	if (randomId && items.ids.empty()) {
+		if (const auto id = history->owner().messageIdByRandomId(randomId)) {
+			items.ids.push_back(id);
+		}
+	}
+	// The same message may be sent again after a file reference refresh.
+	if (!ShouldHold(history, items)
+		|| (!items.ids.empty()
+			&& !state.delayed.emplace(
+				session->uniqueId(),
+				items.ids.front()).second)) {
+		FireAll(history);
 		return false;
 	}
-	const auto session = &history->session();
+	state.pending.erase(
+		ranges::remove_if(state.pending, [](const Pending &pending) {
+			return !pending.session;
+		}),
+		end(state.pending));
+	const auto id = ++state.autoincrement;
 	state.pending.push_back({
+		.id = id,
 		.randomId = randomId,
 		.session = base::make_weak(session),
-		.send = std::move(send),
+		.peerId = history->peer->id,
+		.items = std::move(items.ids),
+		.held = std::move(held),
 	});
 	base::call_delayed(kUndoDelay, session, [=] {
-		Fire(randomId);
+		Fire(id);
 	});
 	ShowUndoToast();
 	return true;
 }
 
-} // namespace Zengram
+void HeldSendFinished() {
+	auto &state = Instance();
+	if (state.unanswered > 0) {
+		--state.unanswered;
+	}
+	if (state.quitting && !state.unanswered) {
+		Core::App().quitPreventFinished();
+	}
+}
 
-namespace Zengram {
+void HeldReplyTargetSent(
+		not_null<Main::Session*> session,
+		FullMsgId localId,
+		MsgId realId) {
+	if (!realId) {
+		return;
+	}
+	for (auto &pending : Instance().pending) {
+		if (pending.session.get() != session
+			|| pending.held.replyTo.messageId != localId) {
+			continue;
+		}
+		pending.held.replyTo.messageId.msg = realId;
+		for (const auto &item : LookupItems(pending)) {
+			const auto reply = item->Get<HistoryMessageReply>();
+			item->setReplyFields(
+				realId,
+				item->topicRootId(),
+				reply && reply->topicPost());
+		}
+	}
+}
+
+bool SendHeldBeforeQuit() {
+	auto &state = Instance();
+	state.quitting = true;
+	for (auto &pending : base::take(state.pending)) {
+		SendTaken(std::move(pending));
+	}
+	return state.unanswered > 0;
+}
 
 void InsertUndoSendActions(
 		not_null<Ui::PopupMenu*> menu,
@@ -167,12 +305,12 @@ void InsertUndoSendActions(
 	const auto session = &item->history()->session();
 	const auto i = ranges::find_if(state.pending, [&](const Pending &p) {
 		return (p.session.get() == session)
-			&& (session->data().messageIdByRandomId(p.randomId) == itemId);
+			&& ranges::contains(p.items, itemId);
 	});
 	if (i == end(state.pending)) {
 		return;
 	}
-	const auto randomId = i->randomId;
+	const auto id = i->id;
 	const auto count = int(state.pending.size());
 	auto position = 0;
 	const auto insert = [&](const QString &text, Fn<void()> callback) {
@@ -185,7 +323,7 @@ void InsertUndoSendActions(
 			&st::menuIconCancel));
 	};
 	insert(Tr("Cancel sending", "Отменить отправку"), [=] {
-		Cancel(randomId);
+		Cancel(id);
 	});
 	if (count > 1) {
 		insert(

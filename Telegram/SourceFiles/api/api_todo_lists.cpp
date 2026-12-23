@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "history/history_item.h"
 #include "main/main_session.h"
+#include "zengram/zengram_ghost.h"
 
 namespace Api {
 namespace {
@@ -38,6 +39,7 @@ void TodoLists::create(
 		SendAction action,
 		Fn<void()> done,
 		Fn<void(QString)> fail) {
+	Zengram::ApplyGhostSchedule(action.options, action.history->peer, false);
 	auto starsPaid = 0;
 	const auto sendFlags = PrepareSendMedia(_session, action, starsPaid);
 	const auto history = action.history;

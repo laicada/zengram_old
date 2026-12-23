@@ -1168,13 +1168,50 @@ int Histories::sendPreparedMessage(
 		uint64 randomId,
 		Fn<PreparedMessage(not_null<History*>, FullReplyTo)> message,
 		Fn<void(const MTPUpdates&, const MTP::Response&)> done,
-		Fn<void(const MTP::Error&, const MTP::Response&)> fail) {
-	const auto held = Zengram::DelaySend(history, randomId, [=, this] {
-		sendPreparedMessage(history, replyTo, randomId, message, done, fail);
+		Fn<void(const MTP::Error&, const MTP::Response&)> fail,
+		Zengram::SendItems items) {
+	const auto held = Zengram::DelaySend(history, randomId, items, {
+		.replyTo = replyTo,
+		.send = [=, this](FullReplyTo realReplyTo) {
+			sendPreparedMessageNow(
+				history,
+				realReplyTo,
+				randomId,
+				message,
+				[=](const MTPUpdates &result, const MTP::Response &response) {
+					done(result, response);
+					Zengram::HeldSendFinished();
+				},
+				[=](const MTP::Error &error, const MTP::Response &response) {
+					fail(error, response);
+					Zengram::HeldSendFinished();
+				});
+		},
+		.cancelled = [=] {
+			fail(
+				MTP::Error::Local(Zengram::SendCancelledError(), QString()),
+				MTP::Response());
+		},
 	});
 	if (held) {
 		return 0;
 	}
+	return sendPreparedMessageNow(
+		history,
+		std::move(replyTo),
+		randomId,
+		std::move(message),
+		std::move(done),
+		std::move(fail));
+}
+
+int Histories::sendPreparedMessageNow(
+		not_null<History*> history,
+		FullReplyTo replyTo,
+		uint64 randomId,
+		Fn<PreparedMessage(not_null<History*>, FullReplyTo)> message,
+		Fn<void(const MTPUpdates&, const MTP::Response&)> done,
+		Fn<void(const MTP::Error&, const MTP::Response&)> fail) {
 	if (isCreatingTopic(history, replyTo.topicRootId)) {
 		const auto id = ++_requestAutoincrement;
 		const auto creatingId = FullMsgId(
@@ -1266,7 +1303,7 @@ void Histories::checkTopicCreated(FullMsgId rootId, MsgId realRoot) {
 			_creatingTopicRequests.erase(entry.requestId);
 			auto replyTo = std::move(entry.replyTo);
 			replyTo.topicRootId = realRoot;
-			sendPreparedMessage(
+			sendPreparedMessageNow(
 				history,
 				std::move(replyTo),
 				entry.randomId,
@@ -1289,6 +1326,8 @@ void Histories::checkTopicCreated(FullMsgId rootId, MsgId realRoot) {
 }
 
 void Histories::checkReplyTargetSent(FullMsgId localId, MsgId realId) {
+	Zengram::HeldReplyTargetSent(&session(), localId, realId);
+
 	const auto i = _delayedByReplyTarget.find(localId);
 	if (i == end(_delayedByReplyTarget)) {
 		return;
@@ -1314,7 +1353,7 @@ void Histories::checkReplyTargetSent(FullMsgId localId, MsgId realId) {
 				reply && reply->topicPost());
 		}
 		entry.replyTo.messageId.msg = realId;
-		sendPreparedMessage(
+		sendPreparedMessageNow(
 			history,
 			std::move(entry.replyTo),
 			entry.randomId,

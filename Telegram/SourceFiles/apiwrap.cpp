@@ -120,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_lock_widgets.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_ghost.h"
+#include "zengram/zengram_send.h"
 #include "zengram/zengram_settings.h"
 
 namespace {
@@ -599,6 +600,13 @@ void ApiWrap::sendMessageFail(
 		not_null<PeerData*> peer,
 		uint64 randomId,
 		FullMsgId itemId) {
+	if (error == u"CLIENT_"_q + Zengram::SendCancelledError()) {
+		// The local message is destroyed already.
+		if (randomId) {
+			_session->data().unregisterMessageRandomId(randomId);
+		}
+		return;
+	}
 	const auto show = ShowForPeer(peer);
 	const auto paidStarsPrefix = u"ALLOW_PAYMENT_REQUIRED_"_q;
 	if (show && error == u"PEER_FLOOD"_q) {
@@ -4116,6 +4124,8 @@ FullMsgId ApiWrap::forwardMessages(
 		Fn<void(const MessageIdsList&)> sentCallback) {
 	Expects(!draft.items.empty());
 
+	Zengram::ApplyGhostSchedule(action.options, action.history->peer, false);
+
 	auto &histories = _session->data().histories();
 
 	for (auto i = begin(draft.items); i != end(draft.items);) {
@@ -4238,6 +4248,14 @@ FullMsgId ApiWrap::forwardMessages(
 			++shared->requestsLeft;
 		}
 		const auto idsCopy = localIds;
+		auto sendItems = Zengram::SendItems{
+			.withoutItems = !shared && !sentCallback,
+		};
+		if (idsCopy) {
+			for (const auto &[randomId, itemId] : *idsCopy) {
+				sendItems.ids.push_back(itemId);
+			}
+		}
 		const auto scheduled = action.options.scheduled;
 		const auto starsPaid = std::min(
 			action.options.starsApproved,
@@ -4333,7 +4351,8 @@ FullMsgId ApiWrap::forwardMessages(
 				} else {
 					_session->api().sendMessageFail(error, peer);
 				}
-			});
+			},
+			std::move(sendItems));
 
 		ids.resize(0);
 		randomIds.resize(0);
@@ -4453,8 +4472,9 @@ void ApiWrap::sendSharedContact(
 		UserId userId,
 		const QString &vcard,
 		const TextWithTags &caption,
-		const SendAction &action,
+		SendAction action,
 		Fn<void(bool)> done) {
+	Zengram::ApplyGhostSchedule(action.options, action.history->peer, false);
 	sendAction(action);
 
 	const auto history = action.history;
@@ -4525,7 +4545,8 @@ void ApiWrap::sendVoiceMessage(
 		crl::time duration,
 		bool video,
 		std::shared_ptr<Media::Encode::VideoSource> videoSource,
-		const SendAction &action) {
+		SendAction action) {
+	Zengram::ApplyGhostSchedule(action.options, action.history->peer, true);
 	const auto caption = TextWithTags();
 	const auto to = FileLoadTaskOptions(action);
 	_fileLoader->addTask(
@@ -4589,7 +4610,13 @@ void ApiWrap::sendFiles(
 		SendMediaType type,
 		std::shared_ptr<SendingAlbum> album,
 		SendAction action) {
-	Zengram::ApplyGhostSchedule(action.options, action.history->peer, true);
+	if (!ranges::any_of(list.files, &Ui::PreparedFile::ttlSeconds)) {
+		// Self-destructing files can't be scheduled.
+		Zengram::ApplyGhostSchedule(
+			action.options,
+			action.history->peer,
+			true);
+	}
 	const auto &ephemeral = _session->ephemeralMessages();
 	if (album && !ephemeral.isEphemeralBotReply(action.replyTo.messageId)) {
 		const auto peer = action.history->peer;
@@ -4667,7 +4694,8 @@ void ApiWrap::sendFiles(
 void ApiWrap::sendFile(
 		const QByteArray &fileContent,
 		SendMediaType type,
-		const SendAction &action) {
+		SendAction action) {
+	Zengram::ApplyGhostSchedule(action.options, action.history->peer, true);
 	const auto to = FileLoadTaskOptions(action);
 	auto caption = TextWithTags();
 	const auto spoiler = false;
@@ -4750,6 +4778,8 @@ void ApiWrap::sendRichMessage(
 		const MTPInputRichMessage &richMessage,
 		SendAction action) {
 	Expects(page != nullptr);
+
+	Zengram::ApplyGhostSchedule(action.options, action.history->peer, false);
 
 	const auto history = action.history;
 	const auto peer = history->peer;
@@ -5393,6 +5423,7 @@ void ApiWrap::sendInlineResult(
 		std::optional<MsgId> localMessageId,
 		Fn<void(bool)> done) {
 	StripEphemeralReply(_session, action.replyTo);
+	Zengram::ApplyGhostSchedule(action.options, action.history->peer, false);
 	sendAction(action);
 
 	const auto history = action.history;
@@ -5642,6 +5673,8 @@ void ApiWrap::sendMediaWithRandomId(
 		return;
 	}
 
+	Zengram::RefreshGhostSchedule(options);
+
 	const auto history = item->history();
 	const auto replyTo = item->replyTo();
 	const auto peer = history->peer;
@@ -5825,7 +5858,7 @@ void ApiWrap::sendMultiPaidMedia(
 		_sendingAlbums.remove(groupId);
 		if (done) done(false);
 		sendMessageFail(error, peer, randomId, itemId);
-	});
+	}, albumSendItems(album));
 }
 
 void ApiWrap::sendAlbumWithUploaded(
@@ -5841,6 +5874,15 @@ void ApiWrap::sendAlbumWithUploaded(
 	const auto &album = albumIt->second;
 	album->fillMedia(item, media, randomId);
 	sendAlbumIfReady(album.get());
+}
+
+Zengram::SendItems ApiWrap::albumSendItems(
+		not_null<const SendingAlbum*> album) const {
+	auto result = Zengram::SendItems();
+	for (const auto &part : album->items) {
+		result.ids.push_back(part.msgId);
+	}
+	return result;
 }
 
 void ApiWrap::sendAlbumWithCancelled(
@@ -5920,6 +5962,7 @@ void ApiWrap::sendAlbumIfReady(not_null<SendingAlbum*> album) {
 		_sendingAlbums.remove(groupId);
 		return;
 	}
+	Zengram::RefreshGhostSchedule(album->options);
 	const auto history = sample->history();
 	const auto sendAs = album->options.sendAs;
 	const auto starsPaid = std::min(
@@ -5976,7 +6019,7 @@ void ApiWrap::sendAlbumIfReady(not_null<SendingAlbum*> album) {
 		} else {
 			sendMessageFail(error, peer);
 		}
-	});
+	}, albumSendItems(album));
 }
 
 void ApiWrap::reloadContactSignupSilent() {

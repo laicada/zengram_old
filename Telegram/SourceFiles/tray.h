@@ -18,6 +18,7 @@ public:
 	void create();
 	void updateMenuText();
 	void updateIconCounters();
+	void showZengramMessage(const QString &text) const;
 
 	[[nodiscard]] rpl::producer<> aboutToShowRequests() const;
 	[[nodiscard]] rpl::producer<> showFromTrayRequests() const;

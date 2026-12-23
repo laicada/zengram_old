@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "base/timer.h"
+#include "zengram/zengram_send.h"
 
 class History;
 class HistoryItem;
@@ -128,7 +129,8 @@ public:
 		uint64 randomId,
 		Fn<PreparedMessage(not_null<History*>, FullReplyTo)> message,
 		Fn<void(const MTPUpdates&, const MTP::Response&)> done,
-		Fn<void(const MTP::Error&, const MTP::Response&)> fail);
+		Fn<void(const MTP::Error&, const MTP::Response&)> fail,
+		Zengram::SendItems items = {});
 
 	struct ReplyToPlaceholder {
 	};
@@ -202,6 +204,13 @@ private:
 		}
 	}
 
+	int sendPreparedMessageNow(
+		not_null<History*> history,
+		FullReplyTo replyTo,
+		uint64 randomId,
+		Fn<PreparedMessage(not_null<History*>, FullReplyTo)> message,
+		Fn<void(const MTPUpdates&, const MTP::Response&)> done,
+		Fn<void(const MTP::Error&, const MTP::Response&)> fail);
 	void readInboxTill(not_null<History*> history, MsgId tillId, bool force);
 	void readShownTill(
 		not_null<HistoryItem*> shown,

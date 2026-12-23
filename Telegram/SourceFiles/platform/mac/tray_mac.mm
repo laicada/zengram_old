@@ -485,6 +485,9 @@ void Tray::addSeparator() {
 void Tray::showTrayMessage() const {
 }
 
+void Tray::showZengramMessage(const QString &text) const {
+}
+
 bool Tray::hasTrayMessageSupport() const {
 	return false;
 }

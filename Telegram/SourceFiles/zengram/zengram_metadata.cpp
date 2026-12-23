@@ -40,7 +40,7 @@ constexpr auto kMaxFileSize = qint64(100 * 1024 * 1024);
 		return 0;
 	}
 	const auto ifd = ReadU32(tiff + 4, bigEndian);
-	if (ifd + 2 > uint32(tiffSize)) {
+	if (ifd > uint32(tiffSize - 2)) {
 		return 0;
 	}
 	const auto count = ReadU16(tiff + ifd, bigEndian);

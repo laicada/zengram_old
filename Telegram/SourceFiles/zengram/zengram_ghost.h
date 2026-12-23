@@ -28,6 +28,10 @@ void ApplyGhostSchedule(
 	not_null<PeerData*> peer,
 	bool withMedia);
 
+// Uploading a file may take longer than the schedule delay: call it right
+// before sending, so that the scheduled time is not in the past.
+void RefreshGhostSchedule(Api::SendOptions &options);
+
 // Called when a message was sent: goes offline again ("auto offline")
 // and reads the chat ("read on actions"), if those options are on.
 void AfterSent(not_null<History*> history);
