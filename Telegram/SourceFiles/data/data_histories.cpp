@@ -1272,7 +1272,7 @@ int Histories::sendPreparedMessageNow(
 					const MTP::Response &response) {
 				api->applyUpdates(result, randomId);
 				done(result, response);
-				Zengram::AfterSent(history);
+				Zengram::AfterSent(history, result);
 				finish();
 			}).fail([=](
 					const MTP::Error &error,

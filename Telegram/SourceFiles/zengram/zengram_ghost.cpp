@@ -51,7 +51,7 @@ void GoOffline(not_null<Main::Session*> session) {
 }
 
 // Reads the chat if it should be read, goes offline after that.
-void ReadNowAndGoOffline(not_null<History*> history) {
+void ReadNowAndGoOffline(not_null<History*> history, bool scheduled = false) {
 	const auto session = &history->session();
 	const auto last = (Enabled(Option::GhostRead)
 		&& Enabled(Option::GhostReadOnAction)
@@ -59,7 +59,9 @@ void ReadNowAndGoOffline(not_null<History*> history) {
 		? history->lastServerMessage()
 		: nullptr;
 	if (!last) {
-		GoOffline(session);
+		if (!scheduled) {
+			GoOffline(session);
+		}
 		return;
 	}
 	const auto tillId = last->id;
@@ -124,8 +126,21 @@ bool HideOnline() {
 	return Enabled(Option::GhostOnline) || Enabled(Option::GhostSchedule);
 }
 
-void AfterSent(not_null<History*> history) {
-	ReadNowAndGoOffline(history);
+void AfterSent(not_null<History*> history, const MTPUpdates &result) {
+	// A scheduled message doesn't show us online, and an extra status
+	// request could refresh the "last seen" time.
+	const auto scheduled = result.match([](const auto &data) {
+		using Data = std::decay_t<decltype(data)>;
+		if constexpr (MTPDupdates::Is<Data>()
+			|| MTPDupdatesCombined::Is<Data>()) {
+			return ranges::contains(
+				data.vupdates().v,
+				mtpc_updateNewScheduledMessage,
+				&MTPUpdate::type);
+		}
+		return false;
+	});
+	ReadNowAndGoOffline(history, scheduled);
 }
 
 void AfterReaction(not_null<History*> history) {

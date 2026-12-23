@@ -42,7 +42,7 @@ void RefreshGhostSchedule(Api::SendOptions &options);
 
 // Called when a message or a reaction was sent: reads the chat ("read on
 // actions") and goes offline again, if those options are on.
-void AfterSent(not_null<History*> history);
+void AfterSent(not_null<History*> history, const MTPUpdates &result);
 void AfterReaction(not_null<History*> history);
 
 // Called when a chat was read on the server: goes offline again.

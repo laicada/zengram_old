@@ -862,7 +862,12 @@ void MainMenu::setupMenu() {
 
 	// Zengram: quick switches for ghost and streamer modes.
 	const auto ghost = addAction(
-		rpl::single(Zengram::Tr("Ghost mode", "Режим призрака")),
+		Zengram::GhostCountValue() | rpl::map([](int count) {
+			const auto text = Zengram::Tr("Ghost mode", "Режим призрака");
+			return (count > 0 && count < 5)
+				? (text + u"  %1/5"_q.arg(count))
+				: text;
+		}),
 		{ &st::menuIconStealth }
 	)->toggleOn(Zengram::GhostActiveValue());
 	ghost->toggledChanges(
