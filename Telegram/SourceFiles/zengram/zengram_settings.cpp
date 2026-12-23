@@ -19,6 +19,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSaveFile>
+#include <QtGui/QGuiApplication>
+#include <QtGui/QWindow>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -251,21 +253,45 @@ void UsageTick() {
 	}
 }
 
-void ApplyWindowOnTop(bool enabled) {
-	Core::App().enumerateWindows([&](not_null<Window::Controller*> window) {
-		const auto widget = window->widget();
 #ifdef Q_OS_WIN
-		// Changing Qt window flags recreates the native window, which the
-		// custom title bar code doesn't expect: set the z-order directly.
+// Windows like the media viewer would open behind the main one otherwise.
+void SetNativeOnTop(QWindow *window, bool enabled) {
+	const auto type = window ? window->type() : Qt::Widget;
+	if (!window
+		|| !window->handle()
+		|| (type != Qt::Window && type != Qt::Dialog && type != Qt::Tool)
+		|| (window->flags() & Qt::WindowStaysOnTopHint)) {
+		return;
+	}
+	const auto hwnd = reinterpret_cast<HWND>(window->winId());
+	const auto has = (GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST);
+	if (bool(has) != enabled) {
 		SetWindowPos(
-			reinterpret_cast<HWND>(widget->winId()),
+			hwnd,
 			enabled ? HWND_TOPMOST : HWND_NOTOPMOST,
 			0,
 			0,
 			0,
 			0,
 			SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+	}
+}
+#endif // Q_OS_WIN
+
+void ApplyWindowOnTop(bool enabled) {
+#ifdef Q_OS_WIN
+	// Changing Qt window flags recreates the native window, which the
+	// custom title bar code doesn't expect: set the z-order directly.
+	const auto focused = QGuiApplication::focusWindow();
+	for (const auto window : QGuiApplication::topLevelWindows()) {
+		if (window != focused) {
+			SetNativeOnTop(window, enabled);
+		}
+	}
+	SetNativeOnTop(focused, enabled); // The last one gets above others.
 #else // Q_OS_WIN
+	Core::App().enumerateWindows([&](not_null<Window::Controller*> window) {
+		const auto widget = window->widget();
 		const auto has = (widget->windowFlags() & Qt::WindowStaysOnTopHint);
 		if (bool(has) == enabled) {
 			return;
@@ -275,8 +301,8 @@ void ApplyWindowOnTop(bool enabled) {
 		if (visible) {
 			widget->show();
 		}
-#endif // Q_OS_WIN
 	});
+#endif // Q_OS_WIN
 }
 
 } // namespace
@@ -294,6 +320,17 @@ void StartApp() {
 	EnabledValue(
 		Option::WindowOnTop
 	) | rpl::on_next(ApplyWindowOnTop, usage.lifetime);
+#ifdef Q_OS_WIN
+	QObject::connect(
+		qGuiApp,
+		&QGuiApplication::focusWindowChanged,
+		qGuiApp,
+		[](QWindow *window) {
+			if (Enabled(Option::WindowOnTop)) {
+				SetNativeOnTop(window, true);
+			}
+		});
+#endif // Q_OS_WIN
 
 	// Streamer mode changes what the chat list paints: repaint everything.
 	EnabledValue(

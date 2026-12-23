@@ -24,6 +24,10 @@ namespace Main {
 class Session;
 } // namespace Main
 
+namespace Zengram {
+struct SendItems;
+} // namespace Zengram
+
 namespace Media::Encode {
 struct VideoSource;
 } // namespace Media::Encode
@@ -418,7 +422,7 @@ public:
 		crl::time duration,
 		bool video,
 		std::shared_ptr<Media::Encode::VideoSource> videoSource,
-		const SendAction &action);
+		SendAction action);
 	void sendFiles(
 		Ui::PreparedList &&list,
 		SendMediaType type,
@@ -427,7 +431,7 @@ public:
 	void sendFile(
 		const QByteArray &fileContent,
 		SendMediaType type,
-		const SendAction &action);
+		SendAction action);
 
 	void editMedia(
 		Ui::PreparedList &&list,
@@ -663,7 +667,7 @@ private:
 		UserId userId,
 		const QString &vcard,
 		const TextWithTags &caption,
-		const SendAction &action,
+		SendAction action,
 		Fn<void(bool)> done);
 
 	void deleteHistory(
@@ -697,6 +701,8 @@ private:
 		not_null<HistoryItem*> item,
 		const MessageGroupId &groupId);
 	void sendAlbumIfReady(not_null<SendingAlbum*> album);
+	[[nodiscard]] Zengram::SendItems albumSendItems(
+		not_null<const SendingAlbum*> album) const;
 	void sendMedia(
 		not_null<HistoryItem*> item,
 		const MTPInputMedia &media,

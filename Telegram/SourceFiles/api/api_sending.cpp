@@ -37,6 +37,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/chat/attach/attach_prepare.h"
 #include "ui/text/text_entity.h" // TextWithEntities.
 #include "ui/item_text_options.h" // Ui::ItemTextOptions.
+#include "zengram/zengram_ghost.h"
+#include "zengram/zengram_send.h"
 
 namespace Api {
 namespace {
@@ -108,6 +110,7 @@ void InnerFillMessagePostFlags(
 void SendSimpleMedia(SendAction action, MTPInputMedia inputMedia) {
 	const auto history = action.history;
 	const auto peer = history->peer;
+	Zengram::ApplyGhostSchedule(action.options, peer, false);
 	const auto session = &history->session();
 	const auto api = &session->api();
 
@@ -211,6 +214,7 @@ void SendExistingMedia(
 		return;
 	}
 
+	Zengram::ApplyGhostSchedule(message.action.options, peer, false);
 	message.action.clearDraft = false;
 	message.action.generateLocal = true;
 	api->sendAction(message.action);
@@ -657,7 +661,9 @@ void SendMusicSelectionBatch(
 
 		auto media = QVector<MTPInputSingleMedia>();
 		media.reserve(requests.size());
+		auto sendItems = Zengram::SendItems();
 		for (const auto &item : requests) {
+			sendItems.ids.push_back(item.localId);
 			media.push_back(PrepareMusicInputSingleMedia(
 				session,
 				item,
@@ -684,7 +690,7 @@ void SendMusicSelectionBatch(
 			if (done) {
 				done();
 			}
-		}, retryOrFail);
+		}, retryOrFail, std::move(sendItems));
 	};
 	performRequest(performRequest, false);
 }
@@ -732,6 +738,10 @@ void SendMusicSelection(
 	};
 	TextUtilities::Trim(caption);
 
+	Zengram::ApplyGhostSchedule(
+		message.action.options,
+		message.action.history->peer,
+		false);
 	const auto api = &message.action.history->session().api();
 
 	message.action.clearDraft = false;

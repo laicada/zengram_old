@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/unixtime.h"
 #include "core/application.h"
+#include "tray.h"
 #include "data/data_changes.h"
 #include "data/data_peer.h"
 #include "data/data_session.h"
@@ -70,12 +71,16 @@ void NameHistoryBox(not_null<Ui::GenericBox*> box, QString text) {
 constexpr auto kStartQuietPeriod = crl::time(15000);
 
 void AlertOnline(not_null<UserData*> user) {
+	const auto text = Tr("%1 is online", "%1 в сети").arg(user->name());
+	if (!QApplication::activeWindow()) {
+		// A toast inside of the window would not be noticed.
+		Core::App().tray().showZengramMessage(text);
+	}
 	const auto window = Core::App().activePrimaryWindow();
 	if (!window) {
 		return;
 	}
-	window->uiShow()->showToast(
-		Tr("%1 is online", "%1 в сети").arg(user->name()));
+	window->uiShow()->showToast(text);
 	QApplication::alert(window->widget());
 }
 
@@ -117,7 +122,10 @@ void RememberNameChange(
 		const QString &newName,
 		const QString &newUsername) {
 	const auto user = peer->asUser();
-	if (!user || user->isSelf() || peer->name().isEmpty()) {
+	if (!user
+		|| user->isSelf()
+		|| !user->isLoaded() // A short version without the username.
+		|| peer->name().isEmpty()) {
 		return;
 	}
 	const auto was = NameWithUsername(
@@ -195,6 +203,7 @@ void StartSession(not_null<Main::Session*> session) {
 	) | rpl::filter([=](not_null<HistoryItem*> item) {
 		return item->out()
 			&& !item->isService()
+			&& !item->isScheduled()
 			&& PeerInList(session, kMuteUntilReply, item->history()->peer->id);
 	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
 		const auto peer = item->history()->peer;

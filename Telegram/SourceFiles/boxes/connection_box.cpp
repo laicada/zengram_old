@@ -1386,8 +1386,10 @@ void ProxiesBox::setupWebSocketBypass(not_null<Ui::VerticalLayout*> inner) {
 		_controller->setWebSocketBypassDomains(domains->getLastText());
 	};
 	const auto timer = domains->lifetime().make_state<base::Timer>(save);
+	const auto text = domains->lifetime().make_state<QString>();
 	domains->changes(
 	) | rpl::on_next([=] {
+		*text = domains->getLastText();
 		timer->callOnce(kSaveSettingsDelayedTimeout);
 	}, domains->lifetime());
 	domains->submits(
@@ -1396,8 +1398,9 @@ void ProxiesBox::setupWebSocketBypass(not_null<Ui::VerticalLayout*> inner) {
 		save();
 	}, domains->lifetime());
 	domains->lifetime().add([=] {
+		// The field is half-destroyed here, so its text can't be read.
 		if (timer->isActive()) {
-			MTP::SetWebSocketBypassDomains(domains->getLastText());
+			MTP::SetWebSocketBypassDomains(*text);
 		}
 	});
 }

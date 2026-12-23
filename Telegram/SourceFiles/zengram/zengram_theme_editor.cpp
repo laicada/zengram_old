@@ -451,6 +451,9 @@ void Editor::addColor(
 
 	button->setClickedCallback([=] {
 		const auto was = Palette::Read(*_working, role);
+		const auto change = crl::guard(this, [=](QColor color) {
+			changeRole(role, color);
+		});
 		_window->show(Box([=](not_null<Ui::GenericBox*> box) {
 			box->setTitle(rpl::single(title));
 			const auto editor = box->addRow(object_ptr<ColorEditor>(
@@ -461,11 +464,11 @@ void Editor::addColor(
 			const auto saved = box->lifetime().make_state<bool>(false);
 			editor->colorValue(
 			) | rpl::skip(1) | rpl::on_next([=](QColor color) {
-				changeRole(role, color);
+				change(color);
 			}, editor->lifetime());
 			const auto done = [=] {
 				*saved = true;
-				changeRole(role, editor->color());
+				change(editor->color());
 				box->closeBox();
 			};
 			editor->submitRequests(
@@ -473,7 +476,7 @@ void Editor::addColor(
 			box->boxClosing(
 			) | rpl::on_next([=] {
 				if (!*saved) {
-					changeRole(role, was);
+					change(was);
 				}
 			}, box->lifetime());
 			box->setFocusCallback([=] {
@@ -571,8 +574,25 @@ void Editor::changeRole(Palette::Role role, QColor color) {
 
 void Editor::applyPreset(const Preset &preset) {
 	using namespace Window::Theme;
+	const auto night = (preset.type != EmbeddedType::Default)
+		&& (preset.type != EmbeddedType::DayBlue);
+	auto &settings = Core::App().settings();
+	if (settings.systemDarkModeEnabled()
+		&& settings.systemDarkMode().value_or(night) != night) {
+		// Following the system would refuse to change the mode.
+		settings.setSystemDarkModeEnabled(false);
+		Core::App().saveSettingsDelayed();
+	}
 	if (!preset.type) {
-		if (Apply(BlackThemePath())) {
+		const auto path = BlackThemePath();
+		if (!QFile::exists(path)) {
+			QDir().mkpath(cWorkingDir() + u"tdata"_q);
+			QFile::copy(u":/gui/zengram-black.tdesktop-theme"_q, path);
+			QFile::setPermissions(
+				path,
+				QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+		}
+		if (Apply(path)) {
 			KeepApplied();
 		}
 	} else {
@@ -584,8 +604,6 @@ void Editor::applyPreset(const Preset &preset) {
 		if (i == end(list)) {
 			return;
 		}
-		const auto night = (*preset.type != EmbeddedType::Default)
-			&& (*preset.type != EmbeddedType::DayBlue);
 		if (IsNightMode() == night) {
 			ApplyDefaultWithPath(i->path);
 		} else {

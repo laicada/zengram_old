@@ -348,6 +348,17 @@ void Tray::showTrayMessage() const {
 	}
 }
 
+void Tray::showZengramMessage(const QString &text) const {
+	if (_icon) {
+		_icon->showMessage(
+			AppName.utf16(),
+			text,
+			QIcon(),
+			QPlatformSystemTrayIcon::Information,
+			kTooltipDelay);
+	}
+}
+
 bool Tray::hasTrayMessageSupport() const {
 	return !cSeenTrayTooltip();
 }

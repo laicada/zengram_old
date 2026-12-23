@@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_ghost.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_calls.h"
@@ -2174,6 +2175,11 @@ ShareBox::SubmitCallback ShareBox::DefaultForwardCallback(
 				api.sendMessage(std::move(message));
 			}
 
+			// The comment above is scheduled as well then.
+			auto ghostOptions = options;
+			Zengram::ApplyGhostSchedule(ghostOptions, peer, false);
+			const auto scheduled = ghostOptions.scheduled;
+
 			const auto topicRootId = effectiveThread->topicRootId();
 			const auto sublistPeer = needNewTopic
 				? nullptr
@@ -2242,6 +2248,7 @@ ShareBox::SubmitCallback ShareBox::DefaultForwardCallback(
 					options.starsApproved -= starsPaid;
 				}
 				const auto sendFlags = commonSendFlags
+					| (scheduled ? Flag::f_schedule_date : Flag(0))
 					| (ShouldSendSilent(peer, options)
 						? Flag::f_silent
 						: Flag(0))
@@ -2286,7 +2293,7 @@ ShareBox::SubmitCallback ShareBox::DefaultForwardCallback(
 							? MTP_inputReplyToMonoForum(
 								sublistPeer->input())
 							: MTPInputReplyTo()),
-						MTP_int(options.scheduled),
+						MTP_int(scheduled),
 						MTP_int(options.scheduleRepeatPeriod),
 						MTP_inputPeerEmpty(),
 						Data::ShortcutIdToMTP(

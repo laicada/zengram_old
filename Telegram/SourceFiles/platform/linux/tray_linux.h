@@ -50,6 +50,7 @@ public:
 	void addAction(rpl::producer<QString> text, Fn<void()> &&callback);
 
 	void showTrayMessage() const;
+	void showZengramMessage(const QString &text) const;
 	[[nodiscard]] bool hasTrayMessageSupport() const;
 
 	[[nodiscard]] rpl::lifetime &lifetime();

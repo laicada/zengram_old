@@ -88,7 +88,8 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
       - name: Open a pull request.
-        if: steps.merge.outputs.code == '0'
+        # An empty code (nothing to merge) also equals '0' for Actions.
+        if: steps.merge.outputs.code != '' && steps.merge.outputs.code == '0'
         run: |
           ref="${{ steps.find.outputs.ref }}"
           branch="${{ steps.find.outputs.branch }}"

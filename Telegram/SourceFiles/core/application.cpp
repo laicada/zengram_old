@@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/boxes/confirm_box.h"
 #include "core/cached_webview_availability.h"
 #include "test/test_agent.h"
+#include "zengram/zengram_send.h"
 
 #include <QtCore/QStandardPaths>
 #include <QtCore/QMimeDatabase>
@@ -2131,6 +2132,9 @@ bool Application::readyToQuit() {
 		prevented = true;
 	}
 	if (Tgw::Runtime::IsQuitPrevent()) {
+		prevented = true;
+	}
+	if (Zengram::SendHeldBeforeQuit()) {
 		prevented = true;
 	}
 	if (_domain->started()) {

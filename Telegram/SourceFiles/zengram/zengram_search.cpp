@@ -24,6 +24,7 @@ namespace {
 
 struct State {
 	SearchFilters filters;
+	base::weak_ptr<Main::Session> fromSession; // Owner of filters.from.
 	rpl::event_stream<> changes;
 };
 
@@ -32,8 +33,20 @@ struct State {
 	return result;
 }
 
+// The sender belongs to an account and is destroyed on its log out.
+[[nodiscard]] SearchFilters Filters() {
+	auto &state = Instance();
+	if (state.filters.from && !state.fromSession) {
+		state.filters.from = nullptr;
+	}
+	return state.filters;
+}
+
 void Set(SearchFilters filters) {
 	auto &state = Instance();
+	state.fromSession = filters.from
+		? base::make_weak(&filters.from->session())
+		: nullptr;
 	if (state.filters != filters) {
 		state.filters = filters;
 		state.changes.fire({});
@@ -67,7 +80,7 @@ void ChooseSender(not_null<Window::SessionController*> controller) {
 	const auto session = &controller->session();
 	const auto weak = std::make_shared<base::weak_qptr<Ui::BoxContent>>();
 	auto chosen = [=](not_null<Data::Thread*> thread) {
-		auto filters = Instance().filters;
+		auto filters = Filters();
 		filters.from = thread->peer();
 		Set(filters);
 		if (const auto strong = weak->get()) {
@@ -99,7 +112,7 @@ SearchFilters CurrentSearchFilters(not_null<Main::Session*> session) {
 	if (!Enabled(Option::SearchFilters)) {
 		return {};
 	}
-	auto result = Instance().filters;
+	auto result = Filters();
 	if (result.from && &result.from->session() != session) {
 		result.from = nullptr;
 	}
@@ -182,7 +195,7 @@ void FillSearchFiltersMenu(
 		SearchType::Music,
 	}) {
 		types->addAction(TypeLabel(type), [=] {
-			auto filters = Instance().filters;
+			auto filters = Filters();
 			filters.type = type;
 			Set(filters);
 		}, check(current.type == type));
@@ -201,7 +214,7 @@ void FillSearchFiltersMenu(
 		SearchPeriod::Year,
 	}) {
 		periods->addAction(PeriodLabel(period), [=] {
-			auto filters = Instance().filters;
+			auto filters = Filters();
 			filters.period = period;
 			Set(filters);
 		}, check(current.period == period));
@@ -217,7 +230,7 @@ void FillSearchFiltersMenu(
 				+ current.from->shortName()
 				+ ')',
 			[=] {
-				auto filters = Instance().filters;
+				auto filters = Filters();
 				filters.from = nullptr;
 				Set(filters);
 			},
