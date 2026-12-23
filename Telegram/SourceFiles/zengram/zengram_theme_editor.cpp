@@ -166,6 +166,8 @@ Editor::Editor(QWidget*, not_null<Window::Controller*> window)
 , _working(std::make_unique<style::palette>())
 , _savedPalette(style::main_palette::save())
 , _savedLook(Look::Current()) {
+	_base->finalize(); // Assigning into an unfinalized palette keeps it unready.
+	_working->finalize();
 	rebase();
 
 	_close->setClickedCallback([=] {
