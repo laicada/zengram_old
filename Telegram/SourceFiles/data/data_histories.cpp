@@ -786,6 +786,7 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
 				Assert(!state->sentReadTill || state->sentReadTill > tillId);
 			}
 			history->validateMonoAndForumUnread(tillId);
+			Zengram::AfterRead(&session());
 			sendReadRequests();
 			finish();
 		};

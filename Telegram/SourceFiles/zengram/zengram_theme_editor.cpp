@@ -235,10 +235,8 @@ void Editor::fillColors(not_null<Ui::VerticalLayout*> container) {
 	}
 	Ui::AddSkip(container);
 	Ui::AddDividerText(container, rpl::single(Tr(
-		"Each color moves a whole group: changing the accent recolors "
-		"buttons, links, icons and everything of the same tint.",
-		"Каждый цвет меняет целую группу: акцент перекрашивает кнопки, "
-		"иконки и всё того же оттенка.")));
+		"Each color recolors its whole group.",
+		"Каждый цвет перекрашивает всю свою группу.")));
 	Ui::AddSkip(container);
 	addButton(container, Tr("Export to file…", "Экспорт в файл…"), [=] {
 		exportTheme();
@@ -319,10 +317,8 @@ void Editor::fillBubbles(not_null<Ui::VerticalLayout*> container) {
 		&Values::zenGlow);
 	Ui::AddSkip(container);
 	Ui::AddDividerText(container, rpl::single(Tr(
-		"Glow works with ZEN effects: in ZEN themes or with "
-		"\"ZEN effects in any theme\" on the ZEN tab.",
-		"Свечение работает вместе с эффектами ZEN: в темах ZEN или "
-		"с включённым «ZEN в любой теме» на вкладке ZEN.")));
+		"Glow needs ZEN effects.",
+		"Для свечения нужны эффекты ZEN.")));
 	addButton(container, Tr("Reset bubbles", "Сбросить пузыри"), [=] {
 		changeLook([](Values &values) {
 			const auto defaults = Values();
@@ -367,10 +363,8 @@ void Editor::fillBackground(not_null<Ui::VerticalLayout*> container) {
 	});
 	Ui::AddSkip(container);
 	Ui::AddDividerText(container, rpl::single(Tr(
-		"Changing the font or the interface scale restarts Zengram. "
-		"Scale is in Settings, at the top.",
-		"Смена шрифта или масштаба перезапускает Zengram. Масштаб — "
-		"в начале настроек.")));
+		"Changing the font restarts Zengram.",
+		"Смена шрифта перезапускает Zengram.")));
 }
 
 void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
@@ -410,10 +404,8 @@ void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
 		&Values::zenSurfacing);
 	Ui::AddSkip(container);
 	Ui::AddDividerText(container, rpl::single(Tr(
-		"In ZEN themes the effects are always on, the switches above "
-		"choose which of them you see.",
-		"В темах ZEN эффекты включены всегда, а переключатели выше "
-		"выбирают, какие из них видны.")));
+		"ZEN themes don't need the first switch.",
+		"В темах ZEN первый переключатель не нужен.")));
 }
 
 void Editor::addColor(

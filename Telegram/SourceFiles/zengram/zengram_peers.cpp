@@ -6,6 +6,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "zengram/zengram_peers.h"
 
+#include "api/api_updates.h"
 #include "base/unixtime.h"
 #include "core/application.h"
 #include "tray.h"
@@ -196,6 +197,14 @@ void StartSession(not_null<Main::Session*> session) {
 		Option::LocalPins
 	) | rpl::skip(1) | rpl::on_next([=] {
 		RefreshLocalPins(session);
+	}, session->lifetime());
+
+	// Go offline right now, not on the next status timer.
+	rpl::merge(
+		EnabledValue(Option::GhostOnline) | rpl::skip(1),
+		EnabledValue(Option::GhostSchedule) | rpl::skip(1)
+	) | rpl::on_next([=] {
+		session->updates().updateOnline();
 	}, session->lifetime());
 
 	// "Mute until I reply": the first outgoing message unmutes the chat.

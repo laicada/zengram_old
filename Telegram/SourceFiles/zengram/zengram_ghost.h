@@ -13,6 +13,10 @@ namespace Api {
 struct SendOptions;
 } // namespace Api
 
+namespace Main {
+class Session;
+} // namespace Main
+
 namespace Window {
 class SessionController;
 } // namespace Window
@@ -32,12 +36,17 @@ void ApplyGhostSchedule(
 // before sending, so that the scheduled time is not in the past.
 void RefreshGhostSchedule(Api::SendOptions &options);
 
-// Called when a message was sent: goes offline again ("auto offline")
-// and reads the chat ("read on actions"), if those options are on.
-void AfterSent(not_null<History*> history);
+// "Don't send online" or "use the schedule", which makes no sense if you
+// are shown online while Zengram is just open.
+[[nodiscard]] bool HideOnline();
 
-// Called when a reaction was sent: reads the chat for "read on actions".
+// Called when a message or a reaction was sent: reads the chat ("read on
+// actions") and goes offline again, if those options are on.
+void AfterSent(not_null<History*> history);
 void AfterReaction(not_null<History*> history);
+
+// Called when a chat was read on the server: goes offline again.
+void AfterRead(not_null<Main::Session*> session);
 
 // "Offer ghost mode for stories": asks before a story is opened. Returns
 // true when a box was shown: open() is then called once the user chooses.

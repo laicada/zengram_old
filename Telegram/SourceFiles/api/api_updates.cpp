@@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "wallet/wallet_transfer_messages.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_ghost.h"
 #include "zengram/zengram_settings.h"
 
 namespace Api {
@@ -1104,7 +1105,7 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 			Assert(updateIn >= 0);
 		}
 	}
-	if (Zengram::Enabled(Zengram::Option::GhostOnline)) {
+	if (Zengram::HideOnline()) {
 		isOnline = false;
 	}
 	auto ms = crl::now();
