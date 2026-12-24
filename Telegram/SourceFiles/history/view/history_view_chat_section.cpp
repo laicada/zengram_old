@@ -4017,6 +4017,18 @@ void ChatWidget::finishSending(const Api::SendOptions &options) {
 	}
 }
 
+std::optional<QRect> ChatWidget::zenRingBubble(FullMsgId itemId) const {
+	const auto geometry = _inner
+		? _inner->bubbleGeometry(itemId)
+		: std::nullopt;
+	if (!geometry) {
+		return {};
+	}
+	return QRect(
+		_inner->mapTo(this, geometry->topLeft()),
+		geometry->size());
+}
+
 void ChatWidget::setupSendingLanding() {
 	for (const auto child : _scroll->children()) {
 		if (const auto bar = dynamic_cast<Ui::ElasticScrollBar*>(child)) {
@@ -4037,12 +4049,20 @@ void ChatWidget::setupSendingLanding() {
 			showAtEnd();
 		}
 	}, lifetime());
+	session().data().newItemAdded(
+	) | rpl::filter([=](not_null<HistoryItem*> item) {
+		return showsNewItem(item);
+	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
+		_zenRings.start(item);
+	}, lifetime());
 }
 
 bool ChatWidget::showsSendingItem(not_null<HistoryItem*> item) const {
-	if (!item->isSending()
-		|| item->isScheduled()
-		|| item->history() != _history) {
+	return item->isSending() && showsNewItem(item);
+}
+
+bool ChatWidget::showsNewItem(not_null<HistoryItem*> item) const {
+	if (item->isScheduled() || item->history() != _history) {
 		return false;
 	} else if (_sublist) {
 		return item->savedSublist() == _sublist;
@@ -4861,6 +4881,10 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 	const auto bg = e->rect().intersected(
 		QRect(0, aboveHeight, width(), height() - aboveHeight));
 	SectionWidget::PaintBackground(controller(), _theme.get(), this, bg);
+	{
+		auto p = QPainter(this);
+		_zenRings.paint(p, _scroll->geometry().intersected(bg));
+	}
 
 	if (_suggestOptions && !_bottom->isButtonActive()) {
 		auto p = QPainter(this);

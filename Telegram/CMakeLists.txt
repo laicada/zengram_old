@@ -2951,6 +2951,8 @@ PRIVATE
     zengram/zengram_screenshot.h
     zengram/zengram_ghost.cpp
     zengram/zengram_ghost.h
+    zengram/zengram_message_rings.cpp
+    zengram/zengram_message_rings.h
     zengram/zengram_metadata.cpp
     zengram/zengram_metadata.h
     zengram/zengram_send.cpp
@@ -2966,6 +2968,8 @@ PRIVATE
     zengram/zengram_updater.cpp
     zengram/zengram_updater.h
     zengram/zengram_version.h
+    zengram/zengram_water.cpp
+    zengram/zengram_water.h
     apiwrap.cpp
     apiwrap.h
     config.h

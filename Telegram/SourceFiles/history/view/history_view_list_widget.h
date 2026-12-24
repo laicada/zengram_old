@@ -386,6 +386,7 @@ public:
 	[[nodiscard]] Fn<Element*(const HistoryItem*)> viewLookup() const;
 	Element *viewByPosition(Data::MessagePosition position) const;
 	std::optional<int> scrollTopForView(not_null<Element*> view) const;
+	[[nodiscard]] std::optional<QRect> bubbleGeometry(FullMsgId itemId) const;
 	[[nodiscard]] bool animatedScrolling() const;
 	bool isAbovePosition(Data::MessagePosition position) const;
 	bool isBelowPosition(Data::MessagePosition position) const;

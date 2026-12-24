@@ -1,0 +1,31 @@
+/*
+This file is part of Zengram, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+#pragma once
+
+namespace Zengram::Water {
+
+// The horizon of the ZEN chat background: a thin line of light over dark
+// water, strength is 1. for the default look.
+[[nodiscard]] QRect HorizonRect(QSize fill);
+void PaintHorizon(
+	QPainter &p,
+	QSize fill,
+	QColor color,
+	float64 seconds,
+	float64 strength);
+
+// Dim cold lights along the horizon line.
+void PaintGarland(QPainter &p, QSize fill, QColor color, float64 seconds);
+
+// Rare snow. Far flakes melt at the horizon, near ones lower on the water.
+void PaintSnow(QPainter &p, QSize fill, QColor color, float64 seconds);
+
+// A circle on the water spreading from under a message bubble.
+[[nodiscard]] QRect RingRect(QRect bubble);
+void PaintRing(QPainter &p, QRect bubble, QColor color, float64 progress);
+
+} // namespace Zengram::Water
