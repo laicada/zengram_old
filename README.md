@@ -61,8 +61,9 @@ on. Time spent in Zengram today is at the bottom of that section.
   reply" (the chat is unmuted as soon as you write there), "Screenshot of an
   area" (drag a rectangle on the screen, it opens in the send box).
 - **Send images without compression** by default.
-- **ZEN look:** themes with a thin line of light on dark water behind the chat,
-  light snow in winter, and a theme editor for colors, bubbles and background.
+- **ZEN look:** themes with a horizon line or waves behind the chat, snow and
+  colored garlands in winter, and a theme editor for colors, bubbles and
+  background.
 - **Confirmations** before calls, stickers and voice messages.
 - **Clean links:** tracking parameters are removed when links are copied or
   sent.
