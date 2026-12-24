@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_row.h"
 #include "data/notify/data_notify_settings.h"
 #include "zengram/zengram_screenshot.h"
+#include "zengram/zengram_details.h"
 
 #include <QtWidgets/QApplication>
 
@@ -249,6 +250,7 @@ void FillPeerMenu(
 		not_null<PeerData*> peer,
 		not_null<Window::SessionController*> controller,
 		const Ui::Menu::MenuCallback &addAction) {
+	AddToBeginningAction(peer, controller, addAction);
 	if (!peer->isSelf()) {
 		const auto session = &peer->session();
 		const auto id = peer->id;

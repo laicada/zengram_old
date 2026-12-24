@@ -371,6 +371,56 @@ void BuildMessagesCategory(SectionBuilder &builder) {
 
 	AddTitle(
 		builder,
+		"confirm",
+		Tr("Ask before sending", "Защита от промахов"),
+		{ u"confirm"_q, u"call"_q, u"sticker"_q, u"voice"_q });
+	AddToggle(
+		builder,
+		"confirm_calls",
+		Option::ConfirmCalls,
+		Tr("Confirm calls", "Подтверждать звонки"),
+		{ u"confirm"_q, u"call"_q });
+	AddToggle(
+		builder,
+		"confirm_stickers",
+		Option::ConfirmStickers,
+		Tr("Confirm stickers", "Подтверждать стикеры"),
+		{ u"confirm"_q, u"sticker"_q });
+	AddToggle(
+		builder,
+		"confirm_voice",
+		Option::ConfirmVoice,
+		Tr("Confirm voice messages", "Подтверждать голосовые"),
+		{ u"confirm"_q, u"voice"_q });
+	AddDivider(
+		builder,
+		"A recorded voice message waits for you: listen, send or delete it.",
+		"Записанное голосовое ждёт: его можно прослушать, отправить или удалить.");
+
+	AddTitle(
+		builder,
+		"message_look",
+		Tr("Links and time", "Ссылки и время"),
+		{ u"link"_q, u"time"_q, u"seconds"_q });
+	AddToggle(
+		builder,
+		"clean_links",
+		Option::CleanLinks,
+		Tr("Clean links", "Чистые ссылки"),
+		{ u"link"_q, u"utm"_q, u"tracking"_q });
+	AddToggle(
+		builder,
+		"show_seconds",
+		Option::ShowSeconds,
+		Tr("Seconds in message time", "Секунды во времени сообщений"),
+		{ u"time"_q, u"seconds"_q });
+	AddDivider(
+		builder,
+		"Removes utm_…, igsh and other trackers when you copy or send a link.",
+		"Убирает utm_…, igsh и другую слежку при копировании и отправке.");
+
+	AddTitle(
+		builder,
 		"tools",
 		Tr("Translation and voice", "Перевод и голосовые"),
 		{ u"translate"_q, u"voice"_q });
@@ -481,10 +531,22 @@ void BuildChatsCategory(SectionBuilder &builder) {
 		Option::SearchFilters,
 		Tr("Filters in global search", "Фильтры в поиске по всем чатам"),
 		{ u"search"_q, u"filter"_q, u"date"_q });
+	AddToggle(
+		builder,
+		"to_beginning",
+		Option::ToBeginning,
+		Tr("\"To the beginning\" in the chat menu", "«К началу чата» в меню чата"),
+		{ u"beginning"_q, u"first"_q, u"jump"_q });
+	AddToggle(
+		builder,
+		"show_registration",
+		Option::ShowRegistration,
+		Tr("Registration date in profiles", "Дата регистрации в профиле"),
+		{ u"registration"_q, u"date"_q, u"age"_q });
 	AddDivider(
 		builder,
-		"To pin locally, use the chat menu. Search filters are above the found messages.",
-		"Закрепить локально можно в меню чата. Фильтры видны над найденными сообщениями.");
+		"To pin locally, use the chat menu. Search filters are above the found messages. The registration date is approximate.",
+		"Закрепить локально можно в меню чата. Фильтры видны над найденными сообщениями. Дата регистрации примерная.");
 }
 
 // --- Channels and media ---
@@ -514,10 +576,22 @@ void BuildMediaCategory(SectionBuilder &builder) {
 		Option::SendUncompressed,
 		Tr("Send images without compression", "Отправлять фото без сжатия"),
 		{ u"compress"_q, u"file"_q, u"photo"_q });
+	AddToggle(
+		builder,
+		"exact_counts",
+		Option::ExactCounts,
+		Tr("Exact numbers of views", "Точные числа просмотров"),
+		{ u"views"_q, u"subscribers"_q, u"count"_q });
+	AddToggle(
+		builder,
+		"clear_file_names",
+		Option::ClearFileNames,
+		Tr("Chat and date in file names", "Чат и дата в именах файлов"),
+		{ u"file"_q, u"name"_q, u"save"_q });
 	AddDivider(
 		builder,
-		"\"Screenshot of an area\" is in a chat's menu.",
-		"«Скриншот области» — в меню чата.");
+		"Numbers: 12,483 instead of 12.4K. \"Screenshot of an area\" is in a chat's menu.",
+		"Числа: 12 483 вместо 12,4K. «Скриншот области» в меню чата.");
 }
 
 // --- Appearance ---

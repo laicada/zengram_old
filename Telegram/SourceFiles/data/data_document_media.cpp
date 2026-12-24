@@ -361,7 +361,7 @@ void DocumentMedia::automaticLoad(
 	const auto indata = _owner->filename();
 	const auto filename = toCache
 		? QString()
-		: DocumentFileNameForSave(_owner);
+		: DocumentFileNameForSave(_owner, false, QString(), QDir(), item);
 	const auto shouldLoadFromCloud = (indata.isEmpty()
 		|| Core::DetectNameType(indata) != Core::NameType::Executable)
 		&& Core::DetectNameType(filename) != Core::NameType::Executable

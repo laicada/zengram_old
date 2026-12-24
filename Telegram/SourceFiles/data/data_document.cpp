@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "test/test_transfer.h"
 #include "ui/boxes/confirm_box.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_details.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QMimeType>
@@ -243,7 +244,8 @@ QString DocumentFileNameForSave(
 		not_null<const DocumentData*> data,
 		bool forceSavingAs,
 		const QString &already,
-		const QDir &dir) {
+		const QDir &dir,
+		const HistoryItem *item) {
 	const auto toDirectory = !forceSavingAs && (dir.path() != u"."_q);
 	const auto alreadySavingFilename = data->loadingFilePath();
 	if (!alreadySavingFilename.isEmpty()
@@ -289,6 +291,9 @@ QString DocumentFileNameForSave(
 			? tr::lng_save_audio_file(tr::now)
 			: tr::lng_save_file(tr::now);
 		prefix = u"doc"_q;
+	}
+	if (already.isEmpty()) {
+		name = Zengram::SaveFileName(name, item);
 	}
 
 	return FileNameForSave(
@@ -1515,13 +1520,13 @@ QString DocumentData::filepath(bool check) const {
 		: location(check).name();
 }
 
-bool DocumentData::saveFromDataSilent() {
+bool DocumentData::saveFromDataSilent(const HistoryItem *item) {
 	return !filepath(true).isEmpty()
 		|| (Core::App().canSaveFileWithoutAskingForPath()
-			&& saveFromDataChecked());
+			&& saveFromDataChecked(item));
 }
 
-bool DocumentData::saveFromDataChecked() {
+bool DocumentData::saveFromDataChecked(const HistoryItem *item) {
 	if (forbidsFileSave()) {
 		return false;
 	}
@@ -1533,7 +1538,12 @@ bool DocumentData::saveFromDataChecked() {
 	if (bytes.isEmpty()) {
 		return false;
 	}
-	const auto path = DocumentFileNameForSave(this);
+	const auto path = DocumentFileNameForSave(
+		this,
+		false,
+		QString(),
+		QDir(),
+		item);
 	if (path.isEmpty()) {
 		return false;
 	}

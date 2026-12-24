@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/dynamic_thumbnails.h"
 #include "ui/painter.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
@@ -591,7 +592,7 @@ QSize SimilarChannels::countOptimalSize() {
 			: channel->membersCount();
 		if (moreCounter || counter > 1) {
 			last.counter = (moreCounter ? u"+"_q : QString())
-				+ Lang::FormatCountToShort(counter).string;
+				+ Zengram::FormatCount(counter);
 		}
 		x += outer.width() + skip;
 	}

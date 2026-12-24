@@ -119,6 +119,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_history.h"
 #include "zengram/zengram_peers.h"
 #include "zengram/zengram_send.h"
+#include "zengram/zengram_links.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -318,7 +320,7 @@ bool HasEditMessageAction(
 	return true;
 }
 
-void SavePhotoToFile(not_null<PhotoData*> photo) {
+void SavePhotoToFile(not_null<PhotoData*> photo, HistoryItem *item) {
 	const auto media = photo->activeMediaView();
 	if (photo->isNull() || !media || !media->loaded()) {
 		return;
@@ -329,7 +331,12 @@ void SavePhotoToFile(not_null<PhotoData*> photo) {
 		Core::App().getFileDialogParent(),
 		tr::lng_save_photo(tr::now),
 		u"JPEG Image (*.jpg);;"_q + FileDialog::AllFilesFilter(),
-		filedialogDefaultName(u"photo"_q, u".jpg"_q),
+		filedialogDefaultName(
+			Zengram::SavePrefix(u"photo"_q, item),
+			u".jpg"_q,
+			QString(),
+			false,
+			Zengram::SaveTime(0, item)),
 		crl::guard(&photo->session(), [=](const QString &result) {
 			if (!result.isEmpty()) {
 				media->saveToFile(result);
@@ -370,7 +377,10 @@ void AddPhotoActions(
 			base::fn_delayed(
 				st::defaultDropdownMenu.menu.ripple.hideDuration,
 				&photo->session(),
-				[=] { SavePhotoToFile(photo); }),
+				[=] {
+					const auto item = photo->owner().message(contextId);
+					SavePhotoToFile(photo, item);
+				}),
 			&st::menuIconSaveImage);
 		menu->addAction(tr::lng_context_copy_image(tr::now), [=] {
 			const auto item = photo->owner().message(contextId);
@@ -1432,7 +1442,7 @@ void AddCopyLinkAction(
 	if (action.isEmpty()) {
 		return;
 	}
-	const auto text = link->copyToClipboardText();
+	const auto text = Zengram::CleanLink(link->copyToClipboardText());
 	menu->addAction(
 		action,
 		[=] { QGuiApplication::clipboard()->setText(text); },
@@ -2002,7 +2012,9 @@ void FillContextMenuItems(
 						if (!list->showCopyRestriction(item)) {
 							if (asGroup) {
 								if (const auto group = owner->groups().find(item)) {
-									TextUtilities::SetClipboardText(HistoryGroupText(group));
+									auto text = HistoryGroupText(group);
+									Zengram::CleanLinks(text);
+									TextUtilities::SetClipboardText(text);
 									return;
 								}
 							}

@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/mtproto_dh_utils.h"
 #include "platform/platform_specific.h"
 #include "ui/boxes/confirm_box.h"
+#include "zengram/zengram_settings.h"
 
 #include <tgcalls/VideoCaptureInterface.h>
 #include <tgcalls/StaticThreads.h>
@@ -270,6 +271,10 @@ Instance::~Instance() {
 void Instance::startOutgoingCall(
 		not_null<UserData*> user,
 		StartOutgoingCallArgs args) {
+	if (Zengram::Enabled(Zengram::Option::ConfirmCalls)) {
+		// The call window asks then: "Are you sure you want to call?"
+		args.isConfirmed = false;
+	}
 	if (activateCurrentCall()
 		|| (!args.isConfirmed && activateUnconfirmedCall(user))) {
 		return;
@@ -302,7 +307,10 @@ void Instance::startOrJoinGroupCall(
 		using JoinConfirm = Calls::StartGroupCallArgs::JoinConfirm;
 		const auto existing = peer->groupCall();
 		const auto existingId = existing ? existing->id() : CallId();
-		const auto context = (args.confirm == JoinConfirm::Always)
+		const auto askToJoin = existing
+			&& Zengram::Enabled(Zengram::Option::ConfirmCalls);
+		const auto context = (args.confirm == JoinConfirm::Always
+			|| askToJoin)
 			? Group::ChooseJoinAsProcess::Context::JoinWithConfirm
 			: existing
 			? Group::ChooseJoinAsProcess::Context::Join

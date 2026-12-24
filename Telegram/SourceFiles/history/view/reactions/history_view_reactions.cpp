@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/power_saving.h"
 #include "ui/rect.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -281,7 +282,7 @@ void InlineList::setButtonCount(Button &button, int count) {
 		button.text = QString();
 		button.textWidth = 0;
 	} else {
-		button.text = Lang::FormatCountToShort(count).string;
+		button.text = Zengram::FormatCount(count);
 		button.textWidth = st::semiboldFont->width(button.text);
 	}
 }

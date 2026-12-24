@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/popup_menu.h"
 #include "ui/grouped_layout.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_links.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -1537,9 +1538,11 @@ QByteArray RichBlocksClipboardHtml(
 }
 
 void SetRichBlocksClipboard(
-		const TextForMimeData &text,
+		const TextForMimeData &original,
 		RichPageBlocksSlice slice,
 		Main::Session *session) {
+	auto text = original;
+	Zengram::CleanLinks(text);
 	if (slice.empty()) {
 		TextUtilities::SetClipboardText(text);
 		return;

@@ -136,6 +136,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_history.h"
 #include "zengram/zengram_peers.h"
 #include "zengram/zengram_send.h"
+#include "zengram/zengram_links.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_menu_icons.h"
@@ -3160,7 +3162,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 		const auto itemId = item ? item->fullId() : FullMsgId();
 		if (!photo->isNull() && media && media->loaded() && !hasCopyMediaRestriction(item)) {
 			_menu->addAction(tr::lng_context_save_image(tr::now), base::fn_delayed(st::defaultDropdownMenu.menu.ripple.hideDuration, this, [=] {
-				savePhotoToFile(photo);
+				savePhotoToFile(photo, session->data().message(itemId));
 			}), &st::menuIconSaveImage);
 			_menu->addAction(tr::lng_context_copy_image(tr::now), [=] {
 				copyContextImage(photo, itemId);
@@ -3801,7 +3803,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 		if (!actionText.isEmpty()) {
 			_menu->addAction(
 				actionText,
-				[text = link->copyToClipboardText()] {
+				[text = Zengram::CleanLink(link->copyToClipboardText())] {
 					QGuiApplication::clipboard()->setText(text);
 				},
 				&st::menuIconCopy);
@@ -4110,7 +4112,9 @@ void HistoryInner::editCaptionUploadLayer(not_null<HistoryItem*> item) {
 	}
 }
 
-void HistoryInner::savePhotoToFile(not_null<PhotoData*> photo) {
+void HistoryInner::savePhotoToFile(
+		not_null<PhotoData*> photo,
+		HistoryItem *item) {
 	const auto media = photo->activeMediaView();
 	if (photo->isNull() || !media || !media->loaded()) {
 		return;
@@ -4121,7 +4125,12 @@ void HistoryInner::savePhotoToFile(not_null<PhotoData*> photo) {
 		this,
 		tr::lng_save_photo(tr::now),
 		filter,
-		filedialogDefaultName(u"photo"_q, u".jpg"_q),
+		filedialogDefaultName(
+			Zengram::SavePrefix(u"photo"_q, item),
+			u".jpg"_q,
+			QString(),
+			false,
+			Zengram::SaveTime(0, item)),
 		crl::guard(this, [=](const QString &result) {
 			if (!result.isEmpty()) {
 				media->saveToFile(result);
@@ -4198,7 +4207,9 @@ void HistoryInner::copyContextText(FullMsgId itemId) {
 	if (const auto item = session().data().message(itemId)) {
 		if (!showCopyRestriction(item)) {
 			if (const auto group = session().data().groups().find(item)) {
-				TextUtilities::SetClipboardText(HistoryGroupText(group));
+				auto text = HistoryGroupText(group);
+				Zengram::CleanLinks(text);
+				TextUtilities::SetClipboardText(text);
 			} else {
 				Iv::SetRichBlocksClipboard(
 					HistoryItemText(item),

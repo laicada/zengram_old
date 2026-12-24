@@ -2939,8 +2939,12 @@ PRIVATE
     window/themes/window_themes_generate_name.h
     zengram/zengram_account.cpp
     zengram/zengram_account.h
+    zengram/zengram_details.cpp
+    zengram/zengram_details.h
     zengram/zengram_history.cpp
     zengram/zengram_history.h
+    zengram/zengram_links.cpp
+    zengram/zengram_links.h
     zengram/zengram_look.cpp
     zengram/zengram_look.h
     zengram/zengram_palette.cpp
