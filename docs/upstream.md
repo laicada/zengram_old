@@ -22,12 +22,17 @@ Workflow `.github/workflows/upstream-sync.yml` раз в день проверя
 git checkout -b upstream-vX.Y.Z origin/main
 python3 .github/scripts/upstream_merge.py vX.Y.Z      # без --commit: оставит слияние для просмотра
 # решить оставшиеся конфликты, git add, затем
-git commit --no-edit
+git commit -m "Update to Telegram Desktop vX.Y.Z"
 ```
+
+Скрипт сравнивает нашу базу (`.github/upstream-version`), новый релиз и текущее
+дерево, и результат ложится одним обычным коммитом: истории апстрима в нашей
+истории нет. PR с обновлением можно вливать любым способом.
 
 Скрипт сам решает конфликты, которые повторяются каждый релиз:
 
 - CI, шаблоны и боты апстрима в `.github/` не берутся;
+- удалённые в Zengram файлы и папки апстрима не возвращаются;
 - `README.md`, `changelog.txt` остаются нашими;
 - `Telegram/build/libraries_prune.sh` берётся из апстрима (проверяется, что
   исходники tinyasr/tinylid по-прежнему сохраняются);

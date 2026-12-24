@@ -8,4 +8,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // Zengram's own version. AppVersion / AppVersionStr in core/version.h stay
 // the Telegram Desktop version that Zengram is based on.
-constexpr auto ZengramVersionStr = "0.1.1";
+constexpr auto ZengramVersionStr = "0.1.2";

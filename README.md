@@ -4,8 +4,7 @@
 
 Zengram is an unofficial Telegram client for Windows, a fork of
 [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) **v7.5.3**.
-For now it is the upstream client with its own name and icon; the "Night"
-redesign comes next.
+It adds privacy, chat and media options, its own ZEN look and a theme editor.
 
 It uses the Telegram API with its own `api_id`, and it is not affiliated with
 Telegram. The source code is under GPLv3 with the OpenSSL exception, like
@@ -20,8 +19,8 @@ upstream: see [LICENSE](LICENSE) and [LEGAL](LEGAL).
   Its data lives in `%APPDATA%\Zengram`.
 - Auto-update from Telegram's servers is off
   (`DESKTOP_APP_DISABLE_AUTOUPDATE=ON`), and so are crash reports to Telegram
-  (`DESKTOP_APP_DISABLE_CRASH_REPORTS=ON`). New versions come from this
-  repository's Releases.
+  (`DESKTOP_APP_DISABLE_CRASH_REPORTS=ON`). Zengram checks this repository's
+  Releases for new versions instead.
 
 ## Zengram features
 
@@ -62,6 +61,14 @@ on. Time spent in Zengram today is at the bottom of that section.
   reply" (the chat is unmuted as soon as you write there), "Screenshot of an
   area" (drag a rectangle on the screen, it opens in the send box).
 - **Send images without compression** by default.
+- **ZEN look:** themes with a thin line of light on dark water behind the chat,
+  light snow in winter, and a theme editor for colors, bubbles and background.
+- **Confirmations** before calls, stickers and voice messages.
+- **Clean links:** tracking parameters are removed when links are copied or
+  sent.
+- **Details:** seconds in message times, exact numbers of views, reactions and
+  subscribers, approximate registration date in profiles, chat and date in the
+  names of saved files, "To the beginning" in the chat menu.
 - **Other:** hide sponsored messages in channels, keep the window on top.
 
 Deleted messages and edit history cover messages loaded while Zengram runs and
@@ -93,7 +100,8 @@ A push to `main` gives artifacts; a tag `v*` also publishes a release.
 
 ## Updating from upstream
 
-The tree is a snapshot of upstream tag `v7.5.3` (submodules point at
-upstream). Zengram changes are listed above; `git diff` against the upstream
-tag shows them. Upstream's own README is kept in
-[docs/README.upstream.md](docs/README.upstream.md).
+Zengram is based on the upstream release written in
+[.github/upstream-version](.github/upstream-version) (submodules point at
+upstream). [upstream-sync.yml](.github/workflows/upstream-sync.yml) brings in
+new releases, see [docs/upstream.md](docs/upstream.md). Upstream's own README
+is kept in [docs/README.upstream.md](docs/README.upstream.md).
