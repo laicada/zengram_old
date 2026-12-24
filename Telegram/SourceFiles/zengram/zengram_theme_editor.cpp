@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/widgets/color_editor.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/discrete_sliders.h"
@@ -59,6 +60,12 @@ enum class Tab {
 	Bubbles,
 	Background,
 	Zen,
+};
+
+enum class ZenBackground {
+	Horizon,
+	Waves,
+	None,
 };
 
 struct Preset {
@@ -101,6 +108,7 @@ private:
 	void fillBackground(not_null<Ui::VerticalLayout*> container);
 	void fillZen(not_null<Ui::VerticalLayout*> container);
 
+	void addZenBackground(not_null<Ui::VerticalLayout*> container);
 	void addColor(
 		not_null<Ui::VerticalLayout*> container,
 		const Palette::RoleInfo &info);
@@ -376,13 +384,13 @@ void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
 	Ui::AddSkip(container);
 	Ui::AddDivider(container);
 	Ui::AddSkip(container);
-	addToggle(
+	Ui::AddSubsectionTitle(
 		container,
-		Tr("Horizon in the background", "Горизонт на фоне"),
-		&Values::zenWater);
+		rpl::single(Tr("Chat background", "Фон чата")));
+	addZenBackground(container);
 	addSlider(
 		container,
-		Tr("Horizon brightness", "Яркость горизонта"),
+		Tr("Background brightness", "Яркость фона"),
 		0,
 		300,
 		25,
@@ -399,7 +407,7 @@ void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
 		&Values::zenMessageRing);
 	addToggle(
 		container,
-		Tr("Snow and lights in winter", "Снег и огоньки зимой"),
+		Tr("Snow and garlands in winter", "Снег и гирлянды зимой"),
 		&Values::zenWinter);
 	addToggle(
 		container,
@@ -415,10 +423,40 @@ void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
 		&Values::zenSurfacing);
 	Ui::AddSkip(container);
 	Ui::AddDividerText(container, rpl::single(Tr(
-		"ZEN themes don't need the first switch. Snow and lights appear only "
+		"ZEN themes don't need the first switch. Snow and garlands appear only "
 		"in ZEN themes, from December to February.",
-		"В темах ZEN первый переключатель не нужен. Снег и огоньки видны "
+		"В темах ZEN первый переключатель не нужен. Снег и гирлянды видны "
 		"только в темах ZEN, с декабря по февраль.")));
+}
+
+void Editor::addZenBackground(not_null<Ui::VerticalLayout*> container) {
+	const auto &look = Look::Current();
+	const auto group = std::make_shared<Ui::RadioenumGroup<ZenBackground>>(
+		!look.zenWater
+			? ZenBackground::None
+			: look.zenWavesShown
+			? ZenBackground::Waves
+			: ZenBackground::Horizon);
+	const auto add = [&](ZenBackground value, const QString &title) {
+		container->add(
+			object_ptr<Ui::Radioenum<ZenBackground>>(
+				container,
+				group,
+				value,
+				title,
+				st::settingsSendType),
+			st::settingsSendTypePadding);
+	};
+	add(ZenBackground::Horizon, Tr("Horizon", "Горизонт"));
+	add(ZenBackground::Waves, Tr("Waves", "Волны"));
+	add(ZenBackground::None, Tr("Nothing", "Ничего"));
+	group->setChangedCallback([=](ZenBackground value) {
+		changeLook([=](Values &values) {
+			values.zenWater = (value != ZenBackground::None);
+			values.zenWavesShown = (value == ZenBackground::Waves);
+		});
+	});
+	Ui::AddSkip(container);
 }
 
 void Editor::addColor(
