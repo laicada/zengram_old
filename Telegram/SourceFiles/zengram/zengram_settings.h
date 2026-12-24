@@ -49,6 +49,7 @@ void SetEnabled(Option option, bool enabled);
 // five main ghost options (read, stories, online, typing, auto offline) is
 // on. Turning it off remembers which ones were on, turning it on
 // brings them back (all of them the first time).
+// The whole ghost mode: active when all five options are on.
 [[nodiscard]] bool GhostActive();
 [[nodiscard]] rpl::producer<bool> GhostActiveValue();
 void SetGhostActive(bool active);

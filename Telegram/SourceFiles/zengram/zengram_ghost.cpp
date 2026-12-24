@@ -41,31 +41,49 @@ auto StoriesAllowedOnce = false;
 		+ (Enabled(Option::UndoSend) ? kUndoSendDelay : 0);
 }
 
-void ReadNow(not_null<History*> history) {
-	if (!Enabled(Option::GhostRead)
-		|| !Enabled(Option::GhostReadOnAction)
-		|| history->isForum()) {
-		return;
+// Any of these actions may show us online, even without our own status.
+void GoOffline(not_null<Main::Session*> session) {
+	if (Enabled(Option::GhostAutoOffline) || HideOnline()) {
+		session->api().request(MTPaccount_UpdateStatus(
+			MTP_bool(true)
+		)).send();
 	}
-	const auto last = history->lastServerMessage();
+}
+
+// Reads the chat if it should be read, goes offline after that.
+void ReadNowAndGoOffline(not_null<History*> history, bool scheduled = false) {
+	const auto session = &history->session();
+	const auto last = (Enabled(Option::GhostRead)
+		&& Enabled(Option::GhostReadOnAction)
+		&& !history->isForum())
+		? history->lastServerMessage()
+		: nullptr;
 	if (!last) {
+		if (!scheduled) {
+			GoOffline(session);
+		}
 		return;
 	}
 	const auto tillId = last->id;
-	const auto api = &history->session().api();
+	const auto api = &session->api();
 	if (const auto channel = history->peer->asChannel()) {
 		api->request(MTPchannels_ReadHistory(
 			channel->inputChannel(),
 			MTP_int(tillId)
-		)).send();
+		)).done([=] {
+			GoOffline(session);
+		}).fail([=] {
+			GoOffline(session);
+		}).send();
 	} else {
 		api->request(MTPmessages_ReadHistory(
 			history->peer->input(),
 			MTP_int(tillId)
 		)).done([=](const MTPmessages_AffectedMessages &result) {
-			history->session().api().applyAffectedMessages(
-				history->peer,
-				result);
+			session->api().applyAffectedMessages(history->peer, result);
+			GoOffline(session);
+		}).fail([=] {
+			GoOffline(session);
 		}).send();
 	}
 }
@@ -104,17 +122,35 @@ void RefreshGhostSchedule(Api::SendOptions &options) {
 	}
 }
 
-void AfterSent(not_null<History*> history) {
-	if (Enabled(Option::GhostAutoOffline)) {
-		history->session().api().request(MTPaccount_UpdateStatus(
-			MTP_bool(true)
-		)).send();
-	}
-	ReadNow(history);
+bool HideOnline() {
+	return Enabled(Option::GhostOnline) || Enabled(Option::GhostSchedule);
+}
+
+void AfterSent(not_null<History*> history, const MTPUpdates &result) {
+	// A scheduled message doesn't show us online, and an extra status
+	// request could refresh the "last seen" time.
+	const auto scheduled = result.match([](const auto &data) {
+		using Data = std::decay_t<decltype(data)>;
+		if constexpr (MTPDupdates::Is<Data>()
+			|| MTPDupdatesCombined::Is<Data>()) {
+			return ranges::contains(
+				data.vupdates().v,
+				mtpc_updateNewScheduledMessage,
+				&MTPUpdate::type);
+		}
+		return false;
+	});
+	ReadNowAndGoOffline(history, scheduled);
 }
 
 void AfterReaction(not_null<History*> history) {
-	ReadNow(history);
+	ReadNowAndGoOffline(history);
+}
+
+void AfterRead(not_null<Main::Session*> session) {
+	if (HideOnline()) {
+		GoOffline(session);
+	}
 }
 
 bool AskGhostStories(
@@ -132,10 +168,8 @@ bool AskGhostStories(
 		box->addRow(object_ptr<Ui::FlatLabel>(
 			box,
 			Tr(
-				"The author will see that you viewed this story. Turn on "
-				"anonymous story viewing?",
-				"Автор увидит, что вы посмотрели историю. Включить "
-				"незаметный просмотр историй?"),
+				"The author will see your view. View stories anonymously?",
+				"Автор увидит ваш просмотр. Смотреть истории незаметно?"),
 			st::boxLabel));
 		const auto go = [=](bool ghost) {
 			if (ghost) {
@@ -147,10 +181,10 @@ bool AskGhostStories(
 			StoriesAllowedOnce = false;
 		};
 		box->addButton(
-			rpl::single(Tr("Turn on and open", "Включить и открыть")),
+			rpl::single(Tr("Turn on", "Включить")),
 			[=] { go(true); });
 		box->addButton(
-			rpl::single(Tr("Just open", "Просто открыть")),
+			rpl::single(Tr("Not now", "Не сейчас")),
 			[=] { go(false); });
 		box->addTopButton(st::boxTitleClose, [=] { box->closeBox(); });
 	}));

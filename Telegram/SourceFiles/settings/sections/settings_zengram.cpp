@@ -82,10 +82,8 @@ void KeywordsBox(not_null<Ui::GenericBox*> box) {
 		rpl::single(Tr("Words, comma separated", "Слова через запятую")),
 		::Zengram::KeywordsText()));
 	Ui::AddDividerText(box->verticalLayout(), rpl::single(Tr(
-		"Messages with these words are highlighted and notify you "
-		"even in muted chats. Case does not matter.",
-		"Сообщения с этими словами подсвечиваются и приходят "
-		"уведомлением даже из чатов без звука. Регистр не важен.")));
+		"Highlighted and notify you even in muted chats.",
+		"Подсветка и уведомления даже из чатов без звука.")));
 	box->setFocusCallback([=] {
 		field->setFocusFast();
 	});
@@ -237,15 +235,8 @@ void BuildGhost(SectionBuilder &builder) {
 	builder.addSkip();
 	AddDivider(
 		builder,
-		"The switch turns all of them on or off and remembers your choice. "
-		"It is also in the main menu. Chats you open still look read "
-		"here, but senders see them unread. \"Automatic offline\" sets "
-		"you offline again right after you send something.",
-		"Переключатель включает и выключает их все и запоминает ваш "
-		"выбор, он есть и в боковом меню. Открытые чаты у вас выглядят "
-		"прочитанными, но собеседник видит их непрочитанными. "
-		"«Автоматический офлайн» сразу возвращает «не в сети» после "
-		"отправки.");
+		"Only you see the chats you open as read.",
+		"Чаты выглядят прочитанными только у вас.");
 
 	AddToggle(
 		builder,
@@ -255,9 +246,8 @@ void BuildGhost(SectionBuilder &builder) {
 		{ u"ghost"_q, u"read"_q, u"reaction"_q });
 	AddDivider(
 		builder,
-		"Reads the chat when you send a message or a reaction in it.",
-		"Чат отмечается прочитанным, когда вы отправляете в него "
-		"сообщение или реакцию.");
+		"Your message or reaction marks the chat as read.",
+		"Ваше сообщение или реакция отмечает чат прочитанным.");
 	AddToggle(
 		builder,
 		"ghost_schedule",
@@ -266,12 +256,8 @@ void BuildGhost(SectionBuilder &builder) {
 		{ u"ghost"_q, u"schedule"_q, u"delay"_q });
 	AddDivider(
 		builder,
-		"Messages are scheduled about 12 seconds ahead (30 with files), "
-		"so that sending doesn't show you online. Not recommended on a "
-		"slow connection.",
-		"Сообщения ставятся в отложенные примерно на 12 секунд (с "
-		"файлами — на 30), поэтому при отправке вы не появляетесь в "
-		"сети. Не рекомендуется на слабом интернете.");
+		"Messages are sent in 12 seconds (30 with files). Hides \"online\".",
+		"Сообщения уходят через 12 секунд (с файлами 30). Скрывает «в сети».");
 	AddToggle(
 		builder,
 		"ghost_stories_ask",
@@ -280,9 +266,8 @@ void BuildGhost(SectionBuilder &builder) {
 		{ u"ghost"_q, u"stories"_q });
 	AddDivider(
 		builder,
-		"Asks before a story opens, offering to view stories anonymously.",
-		"Перед открытием истории спрашивает, не включить ли незаметный "
-		"просмотр.");
+		"Asks before you open a story.",
+		"Спрашивает перед открытием истории.");
 }
 
 void BuildStreamer(SectionBuilder &builder) {
@@ -299,12 +284,8 @@ void BuildStreamer(SectionBuilder &builder) {
 		{ u"streamer"_q, u"stream"_q, u"phone"_q });
 	AddDivider(
 		builder,
-		"Hides message text in the chat list and in notifications, "
-		"phone numbers and your balances, so that nothing private gets "
-		"on screen while you stream. Also in the main menu.",
-		"Скрывает текст сообщений в списке чатов и в уведомлениях, "
-		"номера телефонов и ваши балансы, чтобы на стриме не попало "
-		"ничего личного. Переключатель есть и в боковом меню.");
+		"Hides message text, phone numbers and balances from the screen.",
+		"Прячет с экрана тексты сообщений, номера и балансы.");
 }
 
 void BuildMetadata(SectionBuilder &builder) {
@@ -321,12 +302,8 @@ void BuildMetadata(SectionBuilder &builder) {
 		{ u"metadata"_q, u"exif"_q, u"gps"_q, u"location"_q });
 	AddDivider(
 		builder,
-		"Removes EXIF (location, camera, date), XMP and comments from "
-		"JPEG and PNG images you send, also when sent as files. The "
-		"picture itself is not changed.",
-		"Убирает EXIF (место съёмки, камеру, дату), XMP и комментарии из "
-		"отправляемых JPEG и PNG, в том числе файлом. Само изображение "
-		"не меняется.");
+		"Removes location, camera and date from JPEG and PNG.",
+		"Убирает место, камеру и дату из JPEG и PNG.");
 }
 
 void BuildSpy(SectionBuilder &builder) {
@@ -349,16 +326,8 @@ void BuildSpy(SectionBuilder &builder) {
 		{ u"edited"_q, u"history"_q });
 	AddDivider(
 		builder,
-		"Messages that others delete stay in the chat with the "
-		"\"deleted\" mark. Previous versions of edited messages are in "
-		"the message menu. Both work for messages loaded while Zengram is "
-		"running, and are kept until you quit it. \"Hide messages "
-		"from…\" is in the message menu.",
-		"Сообщения, которые удалил собеседник, остаются в чате с пометкой "
-		"«удалено». Прошлые версии изменённых сообщений — в меню "
-		"сообщения, пункт «История правок». Работает для сообщений, "
-		"загруженных, пока Zengram открыт, и хранится до выхода из него. "
-		"«Скрыть сообщения от…» — в меню сообщения.");
+		"Edit history is in the message menu. Kept until you quit Zengram.",
+		"История правок в меню сообщения. Хранится до выхода из Zengram.");
 }
 
 void BuildPrivacyCategory(SectionBuilder &builder) {
@@ -397,12 +366,8 @@ void BuildMessagesCategory(SectionBuilder &builder) {
 		{ u"copy"_q, u"text"_q });
 	AddDivider(
 		builder,
-		"A message held by undo send can be cancelled from its right-click "
-		"menu, one or all at once. \"Send silently by default\" and "
-		"\"Remind me\" are in the chat and message menus.",
-		"Сообщение, которое держит отмена отправки, можно отменить из "
-		"меню правой кнопки — по одному или все сразу. «Отправлять без "
-		"звука по умолчанию» и «Напомнить» — в меню чата и сообщения.");
+		"To cancel sending, right-click the message.",
+		"Отменить отправку можно правой кнопкой по сообщению.");
 
 	AddTitle(
 		builder,
@@ -423,14 +388,8 @@ void BuildMessagesCategory(SectionBuilder &builder) {
 		{ u"voice"_q, u"transcribe"_q, u"speech"_q });
 	AddDivider(
 		builder,
-		"Translation is in the right-click menu of the message field and "
-		"uses Telegram's translator. Voice messages are recognized "
-		"offline by a speech model that is downloaded once per language: "
-		"Settings > Calls > Transcription.",
-		"Перевод — в меню правой кнопки в поле ввода, через переводчик "
-		"Telegram. Голосовые распознаются офлайн моделью речи, которая "
-		"один раз скачивается для каждого языка: Настройки > Звонки > "
-		"Расшифровка.");
+		"Translation: right-click the message field. Speech model: Settings > Calls > Transcription.",
+		"Перевод: правой кнопкой в поле ввода. Модель речи: Настройки > Звонки > Расшифровка.");
 }
 
 // --- Notifications ---
@@ -462,8 +421,8 @@ void BuildNotificationsCategory(SectionBuilder &builder) {
 	});
 	AddDivider(
 		builder,
-		"Add a chat to quiet hours from its menu.",
-		"Чат добавляется в тихие часы через его меню.");
+		"Add chats from their menu.",
+		"Чаты добавляются через их меню.");
 
 	AddTitle(
 		builder,
@@ -491,12 +450,8 @@ void BuildNotificationsCategory(SectionBuilder &builder) {
 	});
 	AddDivider(
 		builder,
-		"Messages with these words are highlighted and notify you even in "
-		"muted chats. \"Alert when online\" and \"Mute until I reply\" "
-		"are in the chat menu.",
-		"Сообщения с этими словами подсвечиваются и приходят уведомлением "
-		"даже из заглушённых чатов. «Уведомить, когда в сети» и «Без "
-		"звука, пока я не отвечу» — в меню чата.");
+		"Highlighted and notify you even in muted chats.",
+		"Подсветка и уведомления даже из чатов без звука.");
 }
 
 // --- Chats and folders ---
@@ -528,14 +483,8 @@ void BuildChatsCategory(SectionBuilder &builder) {
 		{ u"search"_q, u"filter"_q, u"date"_q });
 	AddDivider(
 		builder,
-		"Local pins live only on this computer and sit below the regular "
-		"pinned chats: \"Pin locally\" in a chat's menu. IDs appear in the "
-		"message menu and in profiles. Search filters (type, date, "
-		"sender) are on the \"Messages\" bar of search results.",
-		"Локальные закрепы хранятся только на этом компьютере и стоят под "
-		"обычными закреплёнными: «Закрепить локально» в меню чата. ID "
-		"видны в меню сообщения и в профиле. Фильтры поиска (тип, дата, "
-		"от кого) — на полоске «Сообщения» в результатах поиска.");
+		"To pin locally, use the chat menu. Search filters are above the found messages.",
+		"Закрепить локально можно в меню чата. Фильтры видны над найденными сообщениями.");
 }
 
 // --- Channels and media ---
@@ -598,10 +547,8 @@ void BuildAppearanceCategory(SectionBuilder &builder) {
 	});
 	AddDivider(
 		builder,
-		"Colors, bubbles, background and ZEN effects, live. "
-		"Export the theme to a file to share it.",
-		"Цвета, пузыри, фон и эффекты ZEN с живым просмотром. "
-		"Тему можно сохранить в файл и поделиться.");
+		"Colors, bubbles, background and ZEN effects.",
+		"Цвета, пузыри, фон и эффекты ZEN.");
 
 	AddTitle(
 		builder,
@@ -695,10 +642,8 @@ void BuildAccountsCategory(SectionBuilder &builder) {
 	});
 	AddDivider(
 		builder,
-		"Zengram allows up to 32 accounts: add them from the main menu. "
-		"Zengram settings are common to all accounts.",
-		"В Zengram можно добавить до 32 аккаунтов — через боковое меню. "
-		"Настройки Zengram общие для всех аккаунтов.");
+		"Up to 32 accounts.",
+		"До 32 аккаунтов.");
 	BuildUpdatesSection(builder);
 }
 
@@ -726,10 +671,8 @@ void BuildNetworkCategory(SectionBuilder &builder) {
 	});
 	AddDivider(
 		builder,
-		"Connection through WebSocket when Telegram is blocked is turned "
-		"on in the proxy settings.",
-		"Подключение через WebSocket, когда Telegram заблокирован, "
-		"включается в настройках прокси.");
+		"If Telegram is blocked, turn on WebSocket there.",
+		"Если Telegram заблокирован, включите там WebSocket.");
 }
 
 // --- Sections ---

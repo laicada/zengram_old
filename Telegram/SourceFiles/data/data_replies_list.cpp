@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "window/notifications_manager.h"
+#include "zengram/zengram_ghost.h"
 #include "zengram/zengram_settings.h"
 
 namespace Data {
@@ -981,6 +982,7 @@ void RepliesList::sendReadTillRequest() {
 		MTP_int(computeInboxReadTillFull())
 	)).done(crl::guard(this, [=] {
 		_readRequestId = 0;
+		Zengram::AfterRead(&_history->session());
 		reloadUnreadCountIfNeeded();
 	})).send();
 }

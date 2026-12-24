@@ -26,6 +26,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_unread_things.h"
 #include "main/main_session.h"
 #include "window/notifications_manager.h"
+#include "zengram/zengram_ghost.h"
+#include "zengram/zengram_settings.h"
 
 #include <QtGui/QPainter>
 
@@ -658,6 +660,10 @@ void SavedSublist::sendReadTillRequest() {
 	const auto api = &_parent->session().api();
 	api->request(base::take(_readRequestId)).cancel();
 
+	if (Zengram::Enabled(Zengram::Option::GhostRead)) {
+		return;
+	}
+
 	_sentReadTill = computeInboxReadTillFull();
 	_readRequestId = api->request(MTPmessages_ReadSavedHistory(
 		parentChat->input(),
@@ -665,6 +671,7 @@ void SavedSublist::sendReadTillRequest() {
 		MTP_int(_sentReadTill.bare)
 	)).done(crl::guard(this, [=] {
 		_readRequestId = 0;
+		Zengram::AfterRead(&_parent->session());
 		reloadUnreadCountIfNeeded();
 	})).send();
 }

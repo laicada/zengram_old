@@ -15,7 +15,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/main_window.h"
 #include "window/window_controller.h"
 
-#include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSaveFile>
@@ -87,7 +86,6 @@ struct State {
 	rpl::variable<QString> keywords;
 	QStringList keywordsList;
 	QString translateTo;
-	QStringList ghostSaved; // Keys of ghost options to bring back.
 };
 
 void ParseKeywords(State &state) {
@@ -135,9 +133,6 @@ void Load(State &state) {
 	state.keywords = object.value(u"keywords"_q).toString();
 	ParseKeywords(state);
 	state.translateTo = object.value(u"translate_to"_q).toString();
-	for (const auto &key : object.value(u"ghost_saved"_q).toArray()) {
-		state.ghostSaved.push_back(key.toString());
-	}
 }
 
 [[nodiscard]] State &Loaded() {
@@ -166,9 +161,6 @@ void Save() {
 	object.insert(u"quiet_to"_q, Loaded().quietTo.current());
 	object.insert(u"keywords"_q, Loaded().keywords.current());
 	object.insert(u"translate_to"_q, Loaded().translateTo);
-	object.insert(
-		u"ghost_saved"_q,
-		QJsonArray::fromStringList(Loaded().ghostSaved));
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto file = QSaveFile(SettingsPath());
 	if (file.open(QIODevice::WriteOnly)) {
@@ -375,7 +367,7 @@ rpl::producer<bool> EnabledValue(Option option) {
 }
 
 bool GhostActive() {
-	return ranges::any_of(kGhostOptions, Enabled);
+	return ranges::all_of(kGhostOptions, Enabled);
 }
 
 rpl::producer<int> GhostCountValue() {
@@ -392,32 +384,18 @@ rpl::producer<int> GhostCountValue() {
 
 rpl::producer<bool> GhostActiveValue() {
 	return GhostCountValue(
-	) | rpl::map(rpl::mappers::_1 > 0) | rpl::distinct_until_changed();
+	) | rpl::map(
+		rpl::mappers::_1 == int(kGhostOptions.size())
+	) | rpl::distinct_until_changed();
 }
 
 void SetGhostActive(bool active) {
 	if (GhostActive() == active) {
 		return;
 	}
-	auto &state = Loaded();
-	const auto keyOf = [](Option option) {
-		const auto i = ranges::find(kOptions, option, &OptionInfo::option);
-		return QString::fromLatin1(i->key);
-	};
-	if (!active) {
-		state.ghostSaved.clear();
-		for (const auto option : kGhostOptions) {
-			if (Enabled(option)) {
-				state.ghostSaved.push_back(keyOf(option));
-			}
-		}
-	}
 	for (const auto option : kGhostOptions) {
-		const auto on = active
-			&& (state.ghostSaved.isEmpty()
-				|| state.ghostSaved.contains(keyOf(option)));
 		// Set the value directly to save the file only once.
-		Value(option) = on;
+		Value(option) = active;
 	}
 	Save();
 }

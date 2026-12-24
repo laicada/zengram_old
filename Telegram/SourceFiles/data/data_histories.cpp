@@ -786,6 +786,7 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
 				Assert(!state->sentReadTill || state->sentReadTill > tillId);
 			}
 			history->validateMonoAndForumUnread(tillId);
+			Zengram::AfterRead(&session());
 			sendReadRequests();
 			finish();
 		};
@@ -1271,7 +1272,7 @@ int Histories::sendPreparedMessageNow(
 					const MTP::Response &response) {
 				api->applyUpdates(result, randomId);
 				done(result, response);
-				Zengram::AfterSent(history);
+				Zengram::AfterSent(history, result);
 				finish();
 			}).fail([=](
 					const MTP::Error &error,
