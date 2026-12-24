@@ -21,6 +21,7 @@ struct Values {
 	int dim = 0;
 	bool zenAnywhere = false;
 	bool zenWater = true;
+	bool zenWavesShown = false; // Instead of the horizon.
 	int zenWaves = 100;
 	bool zenRipples = true;
 	bool zenMessageRing = false;
