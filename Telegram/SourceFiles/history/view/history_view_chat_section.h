@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/controls/swipe_handler_data.h"
 #include "window/section_memento.h"
 #include "window/section_widget.h"
+#include "zengram/zengram_message_rings.h"
 
 class QPainter;
 class History;
@@ -358,6 +359,8 @@ private:
 		std::optional<TimeId> videoTimestamp = std::nullopt);
 	void finishSending(const Api::SendOptions &options);
 	void setupSendingLanding();
+	[[nodiscard]] std::optional<QRect> zenRingBubble(FullMsgId itemId) const;
+	[[nodiscard]] bool showsNewItem(not_null<HistoryItem*> item) const;
 	[[nodiscard]] bool showsSendingItem(not_null<HistoryItem*> item) const;
 
 	void setupComposeControls();
@@ -591,6 +594,10 @@ private:
 	rpl::variable<QString> _botKeyboardPlaceholder;
 	std::unique_ptr<ComposeControls> _composeControls;
 	std::unique_ptr<SuggestOptionsBar> _suggestOptions;
+	Zengram::MessageRings _zenRings{
+		this,
+		[=](FullMsgId itemId) { return zenRingBubble(itemId); },
+	};
 	std::unique_ptr<ComposeSearch> _composeSearch;
 	std::unique_ptr<HistoryView::BottomControls> _bottom;
 	std::unique_ptr<HistoryView::AboutView> _aboutView;

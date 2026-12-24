@@ -6193,6 +6193,14 @@ void ListWidget::performDrag() {
 	}
 }
 
+std::optional<QRect> ListWidget::bubbleGeometry(FullMsgId itemId) const {
+	const auto view = viewForItem(itemId);
+	if (!view || view->isHiddenByGroup()) {
+		return {};
+	}
+	return view->innerGeometry().translated(0, itemTop(view));
+}
+
 int ListWidget::itemTop(not_null<const Element*> view) const {
 	if (_aboutView && view == _aboutView->view()) {
 		return _aboutView->top;

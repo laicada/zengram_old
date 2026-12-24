@@ -376,10 +376,13 @@ void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
 	Ui::AddSkip(container);
 	Ui::AddDivider(container);
 	Ui::AddSkip(container);
-	addToggle(container, Tr("Water background", "Водяной фон"), &Values::zenWater);
+	addToggle(
+		container,
+		Tr("Horizon in the background", "Горизонт на фоне"),
+		&Values::zenWater);
 	addSlider(
 		container,
-		Tr("Waves strength", "Сила волн"),
+		Tr("Horizon brightness", "Яркость горизонта"),
 		0,
 		300,
 		25,
@@ -390,6 +393,14 @@ void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
 		container,
 		Tr("Pebble and ripples in empty chats", "Камешек и круги в пустом чате"),
 		&Values::zenRipples);
+	addToggle(
+		container,
+		Tr("Circle on a new message", "Круг от нового сообщения"),
+		&Values::zenMessageRing);
+	addToggle(
+		container,
+		Tr("Snow and lights in winter", "Снег и огоньки зимой"),
+		&Values::zenWinter);
 	addToggle(
 		container,
 		Tr("Glow on own messages", "Свечение своих сообщений"),
@@ -404,8 +415,10 @@ void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
 		&Values::zenSurfacing);
 	Ui::AddSkip(container);
 	Ui::AddDividerText(container, rpl::single(Tr(
-		"ZEN themes don't need the first switch.",
-		"В темах ZEN первый переключатель не нужен.")));
+		"ZEN themes don't need the first switch. Snow and lights appear only "
+		"in ZEN themes, from December to February.",
+		"В темах ZEN первый переключатель не нужен. Снег и огоньки видны "
+		"только в темах ZEN, с декабря по февраль.")));
 }
 
 void Editor::addColor(

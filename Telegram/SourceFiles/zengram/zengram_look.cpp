@@ -47,6 +47,8 @@ struct State {
 	result.insert(u"zen_water"_q, values.zenWater);
 	result.insert(u"zen_waves"_q, values.zenWaves);
 	result.insert(u"zen_ripples"_q, values.zenRipples);
+	result.insert(u"zen_message_ring"_q, values.zenMessageRing);
+	result.insert(u"zen_winter"_q, values.zenWinter);
 	result.insert(u"zen_glow"_q, values.zenGlow);
 	result.insert(u"zen_sound"_q, values.zenSound);
 	result.insert(u"zen_surfacing"_q, values.zenSurfacing);
@@ -79,10 +81,16 @@ struct State {
 	flag("zen_water", result.zenWater);
 	number("zen_waves", result.zenWaves, 0, 300);
 	flag("zen_ripples", result.zenRipples);
+	flag("zen_message_ring", result.zenMessageRing);
+	flag("zen_winter", result.zenWinter);
 	flag("zen_glow", result.zenGlow);
 	flag("zen_sound", result.zenSound);
 	flag("zen_surfacing", result.zenSurfacing);
 	return result;
+}
+
+[[nodiscard]] bool IsWinter(QDate date) {
+	return (date.month() == 12) || (date.month() <= 2);
 }
 
 [[nodiscard]] State &Loaded() {
@@ -156,6 +164,10 @@ bool ZenEffect(Zen effect) {
 	switch (effect) {
 	case Zen::Water: return values.zenWater && (values.zenWaves > 0);
 	case Zen::Ripples: return values.zenRipples;
+	case Zen::MessageRing: return values.zenMessageRing;
+	case Zen::Winter: return values.zenWinter
+		&& IsWinter(QDate::currentDate())
+		&& Window::Theme::IsZenTheme();
 	case Zen::Glow: return values.zenGlow && (values.glow > 0);
 	case Zen::Sound: return values.zenSound;
 	case Zen::Surfacing: return values.zenSurfacing;

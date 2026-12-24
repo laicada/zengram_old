@@ -775,6 +775,13 @@ HistoryWidget::HistoryWidget(
 		newItemAdded(item);
 	}, lifetime());
 
+	Window::SectionWidget::ZenStoneTicks(
+	) | rpl::on_next([=] {
+		if (!_list) {
+			update();
+		}
+	}, lifetime());
+
 	session().data().historyChanged(
 	) | rpl::on_next([=](not_null<History*> history) {
 		handleHistoryChange(history);
@@ -4891,7 +4898,9 @@ void HistoryWidget::newItemAdded(not_null<HistoryItem*> item) {
 	const auto view = item->mainView();
 	if (!view) {
 		return;
-	} else if (anim::Disabled()) {
+	}
+	_zenRings.start(item);
+	if (anim::Disabled()) {
 		if (!On(PowerSaving::kChatBackground)) {
 			// Strange case of disabled animations, but enabled bg rotation.
 			if (item->out() || _history->peer->isSelf()) {
@@ -4904,6 +4913,20 @@ void HistoryWidget::newItemAdded(not_null<HistoryItem*> item) {
 	if (!streamed || !streamed->hasFor(item)) {
 		_itemRevealPending.emplace(item);
 	}
+}
+
+std::optional<QRect> HistoryWidget::zenRingBubble(FullMsgId itemId) const {
+	const auto item = session().data().message(itemId);
+	if (!_list || !item || item->history() != _history) {
+		return {};
+	}
+	const auto view = _list->viewByItem(item);
+	const auto top = _list->itemTop(view);
+	if (top < 0 || view->isHiddenByGroup()) {
+		return {};
+	}
+	const auto geometry = view->innerGeometry().translated(0, top);
+	return QRect(_list->mapTo(this, geometry.topLeft()), geometry.size());
 }
 
 void HistoryWidget::maybeMarkReactionsRead(not_null<HistoryItem*> item) {
@@ -12057,6 +12080,7 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	const auto clip = e->rect();
 	if (_list) {
+		_zenRings.paint(p, _scroll->geometry().intersected(clip));
 		const auto restrictionHidden = fieldOrDisabledShown()
 			|| isRecording();
 		if (restrictionHidden

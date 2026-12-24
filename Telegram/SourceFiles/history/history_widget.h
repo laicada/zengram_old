@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/fields/input_field.h"
 #include "window/section_widget.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_message_rings.h"
 
 class QPainter;
 
@@ -529,6 +530,7 @@ private:
 	void sendButtonClicked();
 	void stopStreamedDraft();
 	void newItemAdded(not_null<HistoryItem*> item);
+	[[nodiscard]] std::optional<QRect> zenRingBubble(FullMsgId itemId) const;
 	void maybeMarkReactionsRead(not_null<HistoryItem*> item);
 
 	bool canSendFiles(not_null<const QMimeData*> data) const;
@@ -1058,6 +1060,10 @@ private:
 	base::flat_map<
 		not_null<HistoryItem*>,
 		Ui::ItemRevealAnimation> _itemRevealAnimations;
+	Zengram::MessageRings _zenRings{
+		this,
+		[=](FullMsgId itemId) { return zenRingBubble(itemId); },
+	};
 	int _itemsRevealHeight = 0;
 	rpl::event_stream<> _itemsRevealHeightChanges;
 

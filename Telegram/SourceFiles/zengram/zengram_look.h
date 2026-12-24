@@ -23,6 +23,8 @@ struct Values {
 	bool zenWater = true;
 	int zenWaves = 100;
 	bool zenRipples = true;
+	bool zenMessageRing = false;
+	bool zenWinter = true;
 	bool zenGlow = true;
 	bool zenSound = true;
 	bool zenSurfacing = true;
@@ -40,6 +42,8 @@ void Set(const Values &values);
 enum class Zen {
 	Water,
 	Ripples,
+	MessageRing,
+	Winter, // December to February, only in the ZEN themes themselves.
 	Glow,
 	Sound,
 	Surfacing,

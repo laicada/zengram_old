@@ -278,6 +278,7 @@ public:
 		bool paused = false);
 	// ZEN theme only: a pebble with ripples for empty states.
 	static void PaintZenStone(QPainter &p, QPoint center);
+	[[nodiscard]] static rpl::producer<> ZenStoneTicks();
 	static void PaintThemeBackground(
 		QPainter &p,
 		not_null<Ui::ChatTheme*> theme,
