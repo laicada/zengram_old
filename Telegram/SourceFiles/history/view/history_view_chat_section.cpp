@@ -126,6 +126,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -1771,12 +1772,7 @@ void ChatWidget::setupComposeControls() {
 		sendingFilesConfirmed(std::move(bundle), options);
 	}));
 
-	_composeControls->fileChosen(
-	) | rpl::on_next([=](ChatHelpers::FileChosen data) {
-		if (monoforumReplyMissing()) {
-			return;
-		}
-		controller()->hideLayer(anim::type::normal);
+	const auto sendChosen = [=](ChatHelpers::FileChosen data) {
 		controller()->sendingAnimation().appendSending(
 			data.messageSendingFrom);
 		auto messageToSend = Api::MessageToSend(
@@ -1786,6 +1782,20 @@ void ChatWidget::setupComposeControls() {
 			data.document,
 			std::move(messageToSend),
 			data.messageSendingFrom.localId);
+	};
+	_composeControls->fileChosen(
+	) | rpl::on_next([=](ChatHelpers::FileChosen data) {
+		if (monoforumReplyMissing()) {
+			return;
+		}
+		controller()->hideLayer(anim::type::normal);
+		if (Zengram::ConfirmSticker(
+				controller()->uiShow(),
+				data,
+				crl::guard(this, sendChosen))) {
+			return;
+		}
+		sendChosen(std::move(data));
 	}, lifetime());
 
 	_composeControls->photoChosen(
@@ -6414,10 +6424,18 @@ void ChatWidget::refreshAboutView(bool force) {
 			}, _aboutView->lifetime());
 			_aboutView->sendIntroSticker() | rpl::on_next([=](
 					not_null<DocumentData*> sticker) {
-				sendExistingDocument(
-					sticker,
-					Api::MessageToSend(prepareSendAction({})),
-					std::nullopt);
+				const auto send = crl::guard(this, [=] {
+					sendExistingDocument(
+						sticker,
+						Api::MessageToSend(prepareSendAction({})),
+						std::nullopt);
+				});
+				if (!Zengram::ConfirmSticker(
+						controller()->uiShow(),
+						sticker,
+						send)) {
+					send();
+				}
 			}, _aboutView->lifetime());
 			_inner->setAboutView(_aboutView.get());
 		}

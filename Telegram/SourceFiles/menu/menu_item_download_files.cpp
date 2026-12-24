@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/popup_menu.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_chat_helpers.h"
 #include "styles/style_menu_icons.h"
@@ -119,6 +120,8 @@ void AddAction(
 
 		auto views = std::vector<std::shared_ptr<Data::PhotoMedia>>();
 		auto dates = std::vector<TimeId>();
+		auto prefixes = std::vector<QString>();
+		auto nameTimes = std::vector<TimeId>();
 		for (const auto &[photo, fullId] : photos) {
 			if (const auto view = photo->createMediaView()) {
 				view->wanted(Data::PhotoSize::Large, fullId);
@@ -128,6 +131,8 @@ void AddAction(
 				dates.push_back(photoDate
 					? photoDate
 					: (item ? item->date() : TimeId(0)));
+				prefixes.push_back(Zengram::SavePrefix(u"photo"_q, item));
+				nameTimes.push_back(Zengram::SaveTime(0, item));
 			}
 		}
 
@@ -143,9 +148,11 @@ void AddAction(
 		const auto saveToFiles = [=] {
 			const auto fullPath = [&](int i) {
 				return filedialogDefaultName(
-					u"photo_"_q + QString::number(i),
+					prefixes[i - 1] + '_' + QString::number(i),
 					u".jpg"_q,
-					path);
+					path,
+					false,
+					nameTimes[i - 1]);
 			};
 			auto lastPath = QString();
 			for (auto i = 0; i < views.size(); i++) {
@@ -217,7 +224,8 @@ void AddAction(
 					document,
 					false,
 					QString(),
-					directory);
+					directory,
+					document->owner().message(origin));
 				if (path.isEmpty()) {
 					continue;
 				}

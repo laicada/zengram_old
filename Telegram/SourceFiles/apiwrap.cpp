@@ -122,6 +122,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_ghost.h"
 #include "zengram/zengram_send.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_links.h"
 
 namespace {
 
@@ -4645,6 +4646,7 @@ void ApiWrap::sendFiles(
 	auto tasks = std::vector<std::unique_ptr<Task>>();
 	tasks.reserve(list.files.size());
 	for (auto &file : list.files) {
+		Zengram::CleanLinks(file.caption);
 		const auto uploadWithType = !album
 			? type
 			: (file.type == Ui::PreparedFile::Type::Photo
@@ -5039,6 +5041,8 @@ void ApiWrap::sendMessage(
 	const auto history = message.action.history;
 	const auto peer = history->peer;
 	Zengram::ApplyGhostSchedule(message.action.options, peer, false);
+	Zengram::CleanLinks(message.textWithTags);
+	message.webPage.url = Zengram::CleanLink(message.webPage.url);
 	const auto &textWithTags = message.textWithTags;
 	const auto finish = std::make_shared<Fn<void(bool)>>(std::move(finished));
 	const auto report = [=](bool sent) {

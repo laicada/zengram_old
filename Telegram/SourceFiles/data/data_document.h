@@ -167,7 +167,7 @@ public:
 		bool check = false) const;
 	void setLocation(const Core::FileLocation &loc);
 
-	bool saveFromDataSilent();
+	bool saveFromDataSilent(const HistoryItem *item = nullptr);
 	[[nodiscard]] QString filepath(bool check = false) const;
 
 	void forceToCache(bool force);
@@ -390,7 +390,7 @@ private:
 	void handleLoaderUpdates();
 	void destroyLoader();
 
-	bool saveFromDataChecked();
+	bool saveFromDataChecked(const HistoryItem *item);
 
 	void refreshPossibleCoverThumbnail();
 
@@ -443,4 +443,5 @@ QString DocumentFileNameForSave(
 	not_null<const DocumentData*> data,
 	bool forceSavingAs = false,
 	const QString &already = QString(),
-	const QDir &dir = QDir());
+	const QDir &dir = QDir(),
+	const HistoryItem *item = nullptr); // Zengram: for the file name.

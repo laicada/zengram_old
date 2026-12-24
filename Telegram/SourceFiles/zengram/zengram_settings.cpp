@@ -10,7 +10,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/timer.h"
 #include "core/application.h"
+#include "data/data_session.h"
 #include "lang/lang_instance.h"
+#include "main/main_account.h"
+#include "main/main_domain.h"
+#include "main/main_session.h"
 #include "settings.h"
 #include "window/main_window.h"
 #include "window/window_controller.h"
@@ -62,6 +66,15 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::GhostSchedule, "ghost_schedule", false },
 	OptionInfo{ Option::GhostStoriesAsk, "ghost_stories_ask", false },
 	OptionInfo{ Option::StripMetadata, "strip_metadata", false },
+	OptionInfo{ Option::ConfirmCalls, "confirm_calls", false },
+	OptionInfo{ Option::ConfirmStickers, "confirm_stickers", false },
+	OptionInfo{ Option::ConfirmVoice, "confirm_voice", false },
+	OptionInfo{ Option::CleanLinks, "clean_links", false },
+	OptionInfo{ Option::ToBeginning, "to_beginning", false },
+	OptionInfo{ Option::ShowSeconds, "show_seconds", false },
+	OptionInfo{ Option::ExactCounts, "exact_counts", false },
+	OptionInfo{ Option::ClearFileNames, "clear_file_names", false },
+	OptionInfo{ Option::ShowRegistration, "show_registration", false },
 	OptionInfo{ Option::AutoUpdate, "auto_update", true },
 };
 
@@ -335,6 +348,18 @@ void StartApp() {
 				child->update();
 			}
 		});
+	}, usage.lifetime);
+
+	// These change what is laid out in messages: create their views again.
+	rpl::merge(
+		EnabledValue(Option::ShowSeconds) | rpl::skip(1),
+		EnabledValue(Option::ExactCounts) | rpl::skip(1)
+	) | rpl::on_next([] {
+		for (const auto &[index, account] : Core::App().domain().accounts()) {
+			if (const auto session = account->maybeSession()) {
+				session->data().refreshAllItemViews();
+			}
+		}
 	}, usage.lifetime);
 }
 

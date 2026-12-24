@@ -56,6 +56,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rect.h"
 #include "ui/ui_utility.h"
 #include "webrtc/webrtc_video_track.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -2726,7 +2727,7 @@ void VoiceRecordBar::init() {
 				}
 			}, 1., 0., st::universalDuration * 2);
 			setLevelAsSend([=] {
-				if (!_paused.current() || _pauseInsteadSend) {
+				if (!_paused.current() || pauseInsteadSend()) {
 					stop(true);
 					return;
 				}
@@ -2990,6 +2991,11 @@ void VoiceRecordBar::setTTLFilter(FilterCallback &&callback) {
 
 void VoiceRecordBar::setPauseInsteadSend(bool pauseInsteadSend) {
 	_pauseInsteadSend = pauseInsteadSend;
+}
+
+bool VoiceRecordBar::pauseInsteadSend() const {
+	return _pauseInsteadSend
+		|| Zengram::Enabled(Zengram::Option::ConfirmVoice);
 }
 
 void VoiceRecordBar::initLockGeometry() {
@@ -3335,7 +3341,7 @@ void VoiceRecordBar::stop(bool send) {
 		return;
 	} else if (refused && _recordingSamples < kMaxSamples) {
 		return;
-	} else if (send && (refused || _pauseInsteadSend)) {
+	} else if (send && (refused || pauseInsteadSend())) {
 		_fullRecord = true;
 		stopRecording(StopType::Listen);
 		_lockShowing = false;

@@ -38,6 +38,15 @@ enum class Option {
 	GhostSchedule,    // Send through the schedule, so as not to go online.
 	GhostStoriesAsk,  // Offer ghost mode before opening stories.
 	StripMetadata,    // Remove EXIF and other metadata from sent images.
+	ConfirmCalls,     // Ask before a call.
+	ConfirmStickers,  // Ask before sending a sticker.
+	ConfirmVoice,     // Listen to a voice message before sending it.
+	CleanLinks,       // Remove tracking parameters from links.
+	ToBeginning,      // "To the beginning" in the chat menu.
+	ShowSeconds,      // Seconds in the time of messages.
+	ExactCounts,      // 12,483 instead of 12.4K.
+	ClearFileNames,   // Chat and date in names of saved files.
+	ShowRegistration, // Approximate registration date in profiles.
 	AutoUpdate,       // Check GitHub for new Zengram versions (on).
 };
 

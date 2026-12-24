@@ -2391,6 +2391,18 @@ void Session::requestItemViewRefresh(not_null<const HistoryItem*> item) {
 	_itemViewRefreshRequest.fire_copy(item);
 }
 
+void Session::refreshAllItemViews() {
+	// The refresh changes _views, so collect the items first.
+	auto items = std::vector<not_null<const HistoryItem*>>();
+	items.reserve(_views.size());
+	for (const auto &[item, views] : _views) {
+		items.push_back(item);
+	}
+	for (const auto &item : items) {
+		requestItemViewRefresh(item);
+	}
+}
+
 rpl::producer<not_null<const HistoryItem*>> Session::itemViewRefreshRequest() const {
 	return _itemViewRefreshRequest.events();
 }

@@ -70,6 +70,7 @@ struct FileChosen {
 	std::shared_ptr<Data::EmojiStatusCollectible> collectible;
 	TextWithTags caption;
 	bool needsCaption = false;
+	bool zengramConfirmed = false; // Zengram: already asked about it.
 };
 
 struct PhotoChosen {

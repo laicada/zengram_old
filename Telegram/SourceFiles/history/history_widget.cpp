@@ -222,6 +222,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
 #include "window/window_slide_animation.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -2659,6 +2660,19 @@ void HistoryWidget::fileChosen(ChatHelpers::FileChosen &&data) {
 			ChatHelpers::InsertEmojiFromPicker(_field.data(), data);
 		}
 	} else if (_history) {
+		const auto history = _history;
+		const auto confirmed = crl::guard(this, [=](
+				ChatHelpers::FileChosen chosen) {
+			if (_history == history) {
+				fileChosen(std::move(chosen));
+			}
+		});
+		if (Zengram::ConfirmSticker(
+				controller()->uiShow(),
+				data,
+				confirmed)) {
+			return;
+		}
 		if (data.needsCaption) {
 			const auto document = data.document;
 			const auto from = data.messageSendingFrom;
@@ -3702,9 +3716,17 @@ void HistoryWidget::showHistory(
 		_pullToNext->reset(anim::type::instant);
 		_list->sendIntroSticker(
 		) | rpl::on_next([=](not_null<DocumentData*> sticker) {
-			sendExistingDocument(
-				sticker,
-				Api::MessageToSend(prepareSendAction({})));
+			const auto send = crl::guard(_list, [=] {
+				sendExistingDocument(
+					sticker,
+					Api::MessageToSend(prepareSendAction({})));
+			});
+			if (!Zengram::ConfirmSticker(
+					this->controller()->uiShow(),
+					sticker,
+					send)) {
+				send();
+			}
 		}, _list->lifetime());
 
 		if (const auto channel = _peer->asChannel()) {

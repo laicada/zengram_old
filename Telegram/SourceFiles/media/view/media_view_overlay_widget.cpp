@@ -112,6 +112,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/themes/window_theme_preview.h"
 #include "window/window_controller.h"
 #include "window/window_peer_menu.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_calls.h"
 #include "styles/style_chat.h"
@@ -3582,11 +3583,11 @@ void OverlayWidget::saveAs() {
 				tr::lng_save_video(tr::now),
 				filter,
 				filedialogDefaultName(
-					u"photo"_q,
+					Zengram::SavePrefix(u"photo"_q, _message),
 					u".mp4"_q,
 					QString(),
 					false,
-					_photo->date()),
+					Zengram::SaveTime(_photo->date(), _message)),
 				crl::guard(_window, [=](const QString &result) {
 					QFile f(result);
 					if (!result.isEmpty()
@@ -3617,11 +3618,11 @@ void OverlayWidget::saveAs() {
 			tr::lng_save_photo(tr::now),
 			filter,
 			filedialogDefaultName(
-				u"photo"_q,
+				Zengram::SavePrefix(u"photo"_q, _message),
 				u".jpg"_q,
 				QString(),
 				false,
-				_photo->date()),
+				Zengram::SaveTime(_photo->date(), _message)),
 			crl::guard(_window, [=](const QString &result) {
 				if (!result.isEmpty() && _photo == photo) {
 					media->saveToFile(result);
@@ -3705,7 +3706,9 @@ void OverlayWidget::downloadMedia() {
 		if (location.accessEnable()) {
 			if (!QDir().exists(path)) QDir().mkpath(path);
 			toName = filedialogNextFilename(
-				base::FileNameFromUserString(_document->filename()),
+				Zengram::SaveFileName(
+					base::FileNameFromUserString(_document->filename()),
+					_message),
 				location.name(),
 				path);
 			if (!toName.isEmpty() && toName != location.name()) {
@@ -3758,7 +3761,12 @@ void OverlayWidget::downloadMedia() {
 			if (!QDir().exists(path)) {
 				QDir().mkpath(path);
 			}
-			toName = filedialogDefaultName(u"photo"_q, u".mp4"_q, path);
+			toName = filedialogDefaultName(
+				Zengram::SavePrefix(u"photo"_q, _message),
+				u".mp4"_q,
+				path,
+				false,
+				Zengram::SaveTime(0, _message));
 			if (!_photoMedia->saveToFile(toName)) {
 				toName = QString();
 			}
@@ -3774,7 +3782,12 @@ void OverlayWidget::downloadMedia() {
 			if (!QDir().exists(path)) {
 				QDir().mkpath(path);
 			}
-			toName = filedialogDefaultName(u"photo"_q, u".jpg"_q, path);
+			toName = filedialogDefaultName(
+				Zengram::SavePrefix(u"photo"_q, _message),
+				u".jpg"_q,
+				path,
+				false,
+				Zengram::SaveTime(0, _message));
 			const auto saved = _photoMedia->saveToFile(toName);
 			if (!saved) {
 				toName = QString();

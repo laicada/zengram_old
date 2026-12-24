@@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "ui/vertical_list.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_links.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_layers.h"
@@ -2440,7 +2441,7 @@ void InnerWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 		if (!actionText.isEmpty()) {
 			_menu->addAction(
 				actionText,
-				[text = link->copyToClipboardText()] {
+				[text = Zengram::CleanLink(link->copyToClipboardText())] {
 					QGuiApplication::clipboard()->setText(text);
 				},
 				&st::menuIconCopy);

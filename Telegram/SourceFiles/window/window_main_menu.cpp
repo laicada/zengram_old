@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_advanced.h"
 #include "settings/sections/settings_calls.h"
 #include "settings/sections/settings_information.h"
+#include "settings/sections/settings_zengram.h"
 #include "settings/settings_common.h"
 #include "storage/localstorage.h"
 #include "storage/storage_account.h"
@@ -390,8 +391,10 @@ MainMenu::MainMenu(
 
 	_telegram->setMarkedText(tr::link(
 		u"ZenGram Desktop "_q + QString::fromLatin1(ZengramVersionStr),
-		u"https://github.com/laicada/zengram"_q));
-	_telegram->setLinksTrusted();
+		1)); // Link 1.
+	_telegram->setLink(1, std::make_shared<LambdaClickHandler>([=] {
+		controller->showSettings(::Settings::ZengramId());
+	}));
 	// Zengram: our name and version above, the Telegram Desktop one below.
 	_version->setMarkedText(
 		tr::link(

@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_utilities.h"
 #include "ui/painter.h"
 #include "ui/power_saving.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
@@ -1577,7 +1578,7 @@ void NewsRow::prepare(NewsTranslator *translator) {
 	const auto views = expanded ? openItem()->viewsCount() : -1;
 	_viewsText = (views < 0)
 		? QString()
-		: Lang::FormatCountToShort(std::max(views, 1)).string;
+		: Zengram::FormatCount(std::max(views, 1));
 	_viewsWidth = st::dialogsDateFont->width(_viewsText);
 	_translationText = TranslationLabel(computed, expanded);
 	_translationWidth = _translationText.isEmpty()

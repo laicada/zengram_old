@@ -116,6 +116,7 @@ public:
 		FilterCallback &&callback);
 	void setTTLFilter(FilterCallback &&callback);
 	void setPauseInsteadSend(bool pauseInsteadSend);
+	[[nodiscard]] bool pauseInsteadSend() const;
 
 	[[nodiscard]] bool recordForbidden(bool round) const;
 	[[nodiscard]] bool recordTextOnly() const;

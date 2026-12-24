@@ -108,6 +108,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_channel_earn.h" // st::channelEarnCurrencyCommonMargins
@@ -255,6 +256,15 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 			value.append(Link(
 				Italic(Lang::FormatCountDecimal(raw)),
 				kPeerIdLinkIndex));
+		}
+		if (const auto user = peer->asUser()) {
+			const auto text = Zengram::RegistrationText(user);
+			if (!text.isEmpty()) {
+				if (!value.empty()) {
+					value.append(ShowPeerIds() ? "\n" : "\n\n");
+				}
+				value.append(Ui::Text::Italic(text));
+			}
 		}
 		if (ShowChannelJoinedBelowAbout.value()) {
 			if (const auto channel = peer->asChannel()) {

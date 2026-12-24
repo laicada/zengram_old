@@ -93,7 +93,11 @@ void DocumentSaveClickHandler::Save(
 		// If we call file dialog synchronously, it will stop
 		// background thread timers from working which would
 		// stop audio playback in voice chats / live streams.
-		if (mode != Mode::ToNewFile && data->saveFromDataSilent()) {
+		const auto itemId = std::get_if<FullMsgId>(&origin.data);
+		const auto item = itemId
+			? data->owner().message(*itemId)
+			: nullptr;
+		if (mode != Mode::ToNewFile && data->saveFromDataSilent(item)) {
 			if (started) {
 				started();
 			}
@@ -112,7 +116,8 @@ void DocumentSaveClickHandler::Save(
 			data,
 			(mode == Mode::ToNewFile),
 			filename,
-			filedir);
+			filedir,
+			item);
 		if (!weak) {
 			return;
 		}

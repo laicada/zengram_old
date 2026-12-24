@@ -55,6 +55,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/format_values.h"
 #include "ui/round_rect.h"
 #include "window/section_widget.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_boxes.h" // sendMediaPreviewSize.
 #include "styles/style_chat_helpers.h"
@@ -775,9 +776,7 @@ void ReplyArea::initActions() {
 		sendingFilesConfirmed(std::move(bundle), options);
 	}));
 
-	_controls->fileChosen(
-	) | rpl::on_next([=](ChatHelpers::FileChosen data) {
-		_controller->uiShow()->hideLayer();
+	const auto sendChosen = [=](ChatHelpers::FileChosen data) {
 		auto messageToSend = Api::MessageToSend(
 			prepareSendAction(data.options));
 		messageToSend.textWithTags = base::take(data.caption);
@@ -785,6 +784,25 @@ void ReplyArea::initActions() {
 			data.document,
 			std::move(messageToSend),
 			data.messageSendingFrom.localId);
+	};
+	_controls->fileChosen(
+	) | rpl::on_next([=](ChatHelpers::FileChosen data) {
+		_controller->uiShow()->hideLayer();
+		const auto peer = _data.peer;
+		const auto id = _data.id;
+		const auto confirmed = crl::guard(this, [=](
+				ChatHelpers::FileChosen chosen) {
+			if (_data.peer == peer && _data.id == id) {
+				sendChosen(std::move(chosen));
+			}
+		});
+		if (Zengram::ConfirmSticker(
+				_controller->uiShow(),
+				data,
+				confirmed)) {
+			return;
+		}
+		sendChosen(std::move(data));
 	}, _lifetime);
 
 	_controls->photoChosen(
