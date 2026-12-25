@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_water.h"
 
+#include "styles/style_info.h"
 #include "styles/style_polls.h"
 
 #include <rpl/range.h>
@@ -86,19 +87,24 @@ void PaintZenWater(QPainter &p, QSize fill) {
 	const auto color = st::windowActiveTextFg->c;
 	const auto seconds = crl::now() / 1000.;
 	if (Zengram::Look::ZenEffect(Zengram::Look::Zen::Water)) {
+		const auto &look = Zengram::Look::Current();
+		const auto paint = look.zenWavesShown
+			? Zengram::Water::PaintWaves
+			: Zengram::Water::PaintHorizon;
 		const auto now = ZenWaterAnimated() ? seconds : 0.;
-		Zengram::Water::PaintHorizon(
+		paint(p, fill, color, now, look.zenWaves / 100.);
+	}
+	if (Zengram::Look::ZenEffect(Zengram::Look::Zen::Winter)) {
+		const auto animated = ZenSnowAnimated();
+		Zengram::Water::PaintGarlands(
 			p,
 			fill,
+			st::topBarHeight,
 			color,
-			now,
-			Zengram::Look::Current().zenWaves / 100.);
-		if (Zengram::Look::ZenEffect(Zengram::Look::Zen::Winter)) {
-			Zengram::Water::PaintGarland(p, fill, color, now);
+			animated ? seconds : 0.);
+		if (animated) {
+			Zengram::Water::PaintSnow(p, fill, color, seconds);
 		}
-	}
-	if (ZenSnowAnimated()) {
-		Zengram::Water::PaintSnow(p, fill, color, seconds);
 	}
 }
 
@@ -310,6 +316,9 @@ AbstractSectionWidget::AbstractSectionWidget(
 			update();
 			return;
 		} else if (!ZenWaterAnimated()) {
+			return;
+		} else if (Zengram::Look::Current().zenWavesShown) {
+			update();
 			return;
 		}
 		const auto content = _controller->content();

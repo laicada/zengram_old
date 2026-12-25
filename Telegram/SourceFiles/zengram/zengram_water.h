@@ -18,8 +18,21 @@ void PaintHorizon(
 	float64 seconds,
 	float64 strength);
 
-// Dim cold lights along the horizon line.
-void PaintGarland(QPainter &p, QSize fill, QColor color, float64 seconds);
+// Moving waves, the other look of the ZEN chat background.
+void PaintWaves(
+	QPainter &p,
+	QSize fill,
+	QColor color,
+	float64 seconds,
+	float64 strength);
+
+// Colored garlands hanging from the top and along the sides.
+void PaintGarlands(
+	QPainter &p,
+	QSize fill,
+	int top,
+	QColor wire,
+	float64 seconds);
 
 // Rare snow. Far flakes melt at the horizon, near ones lower on the water.
 void PaintSnow(QPainter &p, QSize fill, QColor color, float64 seconds);

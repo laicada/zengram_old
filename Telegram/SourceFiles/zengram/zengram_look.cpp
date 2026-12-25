@@ -45,6 +45,7 @@ struct State {
 	result.insert(u"dim"_q, values.dim);
 	result.insert(u"zen_anywhere"_q, values.zenAnywhere);
 	result.insert(u"zen_water"_q, values.zenWater);
+	result.insert(u"zen_waves_shown"_q, values.zenWavesShown);
 	result.insert(u"zen_waves"_q, values.zenWaves);
 	result.insert(u"zen_ripples"_q, values.zenRipples);
 	result.insert(u"zen_message_ring"_q, values.zenMessageRing);
@@ -79,6 +80,7 @@ struct State {
 	number("dim", result.dim, 0, 90);
 	flag("zen_anywhere", result.zenAnywhere);
 	flag("zen_water", result.zenWater);
+	flag("zen_waves_shown", result.zenWavesShown);
 	number("zen_waves", result.zenWaves, 0, 300);
 	flag("zen_ripples", result.zenRipples);
 	flag("zen_message_ring", result.zenMessageRing);

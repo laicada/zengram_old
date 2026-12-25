@@ -3,8 +3,9 @@
 
 Usage: upstream_merge.py <tag or branch of telegramdesktop/tdesktop> [--commit]
 
-Merges the upstream ref with history, so git sees what Zengram changed since
-the last merged release and only real overlaps conflict. Conflicts that come
+Three-way merge against the release Zengram is based on (written in
+.github/upstream-version), so only real overlaps conflict. The result is one
+ordinary commit: upstream's history does not get into ours. Conflicts that come
 back on every release are settled here by rule (see RULES and the functions
 below). Whatever is left is printed, and the exit code is 1.
 
@@ -85,6 +86,38 @@ def resolve_identity(path, patterns):
     return True
 
 
+def fetch(ref):
+    """Fetches one upstream commit, without its history."""
+    kind = 'tags' if re.fullmatch(r'v\d+(\.\d+)+', ref) else 'heads'
+    git('fetch', '--no-tags', '--depth=1', UPSTREAM,
+        f'+refs/{kind}/{ref}:refs/upstream/{ref}', capture=False)
+    return git('rev-parse', f'refs/upstream/{ref}^{{commit}}').strip()
+
+
+def squash_merge(base, target):
+    """Merges target as if both it and HEAD descended from base.
+
+    Leaves the result in the index and working tree on top of HEAD.
+    """
+    def commit(tree, *parents):
+        args = [arg for parent in parents for arg in ('-p', parent)]
+        return git('commit-tree', f'{tree}^{{tree}}', *args,
+                   '-m', 'Temporary').strip()
+
+    head = git('rev-parse', 'HEAD').strip()
+    root = commit(base)
+    ours = commit(head, root)
+    theirs = commit(target, root)
+    git('update-ref', 'HEAD', ours)
+    try:
+        code = subprocess.run(
+            ['git', 'merge', '--squash', theirs], cwd=ROOT).returncode
+    finally:
+        git('update-ref', 'HEAD', head)
+    if code != 0 and not unmerged():
+        sys.exit('git merge failed.')
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -93,17 +126,24 @@ def main():
 
     if git('status', '--porcelain', '--untracked-files=no').strip():
         sys.exit('Working tree is not clean.')
-    git('fetch', '--no-tags', UPSTREAM,
-        f'+refs/tags/{ref}:refs/upstream/{ref}'
-        if re.fullmatch(r'v\d+(\.\d+)+', ref)
-        else f'+refs/heads/{ref}:refs/upstream/{ref}', capture=False)
-    target = f'refs/upstream/{ref}'
-    if git('merge-base', 'HEAD', target, check=False).strip() == '':
-        sys.exit('No common history with upstream: the link to the '
-                 'upstream release Zengram started from is missing.')
+    current = VERSION_FILE.read_text().strip()
+    base = fetch(current)
+    target = fetch(ref)
+    if base == target:
+        sys.exit(f'Already based on {ref}.')
+    # Top-level files and folders of upstream that Zengram removed.
+    dropped = (set(git('ls-tree', '--name-only', base).splitlines())
+               - set(git('ls-tree', '--name-only', 'HEAD').splitlines()))
+    squash_merge(base, target)
 
-    git('merge', '--no-ff', '--no-commit', '-m',
-        f'Merge Telegram Desktop {ref}', target, check=False, capture=False)
+    # What Zengram deleted stays deleted, with everything new inside it.
+    for path, stages in unmerged().items():
+        if 2 not in stages and 1 in stages:
+            git('rm', '-q', '--', path)
+    for path in git('diff', '--cached', '--name-only', '--diff-filter=A',
+                    'HEAD').splitlines():
+        if path.split('/', 1)[0] in dropped:
+            git('rm', '-q', '-f', '--', path)
 
     # Upstream's own CI, issue bots and templates never run here.
     for path, stages in unmerged().items():
@@ -146,7 +186,8 @@ def main():
         print('Note: prepare.py changed, the Windows build will rebuild all '
               'libraries (many hours, several chained runs).')
     if commit:
-        git('commit', '-q', '--no-edit', capture=False)
+        git('commit', '-q', '-m', f'Update to Telegram Desktop {ref}',
+            capture=False)
         print(f'Merged {ref}.')
     else:
         print(f'Merged {ref} cleanly; review and run git commit.')

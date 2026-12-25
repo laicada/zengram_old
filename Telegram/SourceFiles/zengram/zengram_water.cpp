@@ -19,11 +19,18 @@ constexpr auto kHorizonGlowWidth = 0.54;
 constexpr auto kHorizonGlowSquash = 0.16;
 constexpr auto kHorizonGlowMaxHeight = 72.;
 
-constexpr auto kLightStep = 38.;
-constexpr auto kLightRadius = 1.3;
-constexpr auto kLightGlowRadius = 6.;
-constexpr auto kLightOpacity = 0.5;
-constexpr auto kLightGlowOpacity = 0.22;
+constexpr auto kWavesDownscale = 8;
+constexpr auto kWavesOpacity = 0.11;
+
+constexpr auto kLightStep = 24.;
+constexpr auto kLightRadius = 2.2;
+constexpr auto kLightGlowRadius = 10.;
+constexpr auto kLightOpacity = 0.85;
+constexpr auto kLightGlowOpacity = 0.35;
+constexpr auto kWireOpacity = 0.22;
+constexpr auto kGarlandSegments = 24;
+constexpr auto kGarlandRoomShare = 0.8;
+constexpr auto kGarlandSideShare = 0.45;
 
 constexpr auto kSnowAreaPerFlake = 24000.;
 constexpr auto kSnowMaxFlakes = 48;
@@ -56,6 +63,45 @@ constexpr auto kRingBubbleInset = 60.;
 		a.redF() + (b.redF() - a.redF()) * ratio,
 		a.greenF() + (b.greenF() - a.greenF()) * ratio,
 		a.blueF() + (b.blueF() - a.blueF()) * ratio);
+}
+
+[[nodiscard]] const std::vector<QImage> &Bulbs(float64 ratio) {
+	static auto cache = std::vector<QImage>();
+	static auto cacheRatio = 0.;
+	if (cacheRatio == ratio) {
+		return cache;
+	}
+	cacheRatio = ratio;
+	cache.clear();
+	const auto tints = std::array{
+		QColor(0xff, 0x5a, 0x5a),
+		QColor(0xff, 0xc8, 0x4a),
+		QColor(0x58, 0xd6, 0x7c),
+		QColor(0x5a, 0xa8, 0xff),
+		QColor(0xe0, 0x72, 0xf0),
+	};
+	const auto radius = style::ConvertFloatScale(kLightRadius);
+	const auto glowRadius = style::ConvertFloatScale(kLightGlowRadius);
+	const auto side = int(std::ceil(glowRadius * 2 * ratio));
+	const auto center = QPointF(glowRadius, glowRadius);
+	for (const auto &tint : tints) {
+		auto image = QImage(side, side, QImage::Format_ARGB32_Premultiplied);
+		image.setDevicePixelRatio(ratio);
+		image.fill(Qt::transparent);
+		auto p = QPainter(&image);
+		p.setRenderHint(QPainter::Antialiasing);
+		p.setPen(Qt::NoPen);
+		auto glow = QRadialGradient(center, glowRadius);
+		glow.setColorAt(0., WithOpacity(tint, kLightGlowOpacity));
+		glow.setColorAt(1., WithOpacity(tint, 0.));
+		p.setBrush(glow);
+		p.drawEllipse(center, glowRadius, glowRadius);
+		p.setBrush(WithOpacity(tint, kLightOpacity));
+		p.drawEllipse(center, radius, radius);
+		p.end();
+		cache.push_back(std::move(image));
+	}
+	return cache;
 }
 
 [[nodiscard]] float64 HorizonGlowHeight(QSize fill) {
@@ -123,40 +169,137 @@ void PaintHorizon(
 	p.restore();
 }
 
-void PaintGarland(QPainter &p, QSize fill, QColor color, float64 seconds) {
-	const auto tints = std::array{
-		color,
-		QColor(0xdc, 0xe8, 0xff),
-		QColor(0x7f, 0xd8, 0xe0),
-		QColor(0xa9, 0x9c, 0xf5),
-	};
+void PaintWaves(
+		QPainter &p,
+		QSize fill,
+		QColor color,
+		float64 seconds,
+		float64 strength) {
+	const auto size = QSize(
+		std::max(fill.width() / kWavesDownscale, 1),
+		std::max(fill.height() / kWavesDownscale, 1));
+	auto frame = QImage(size, QImage::Format_ARGB32_Premultiplied);
+	const auto width = size.width();
+	const auto height = size.height();
+	const auto aspect = width / float64(height);
+	for (auto y = 0; y != height; ++y) {
+		const auto fy = y / float64(height);
+		const auto weight = 0.2 + 0.8 * fy * fy;
+		const auto line = reinterpret_cast<uint32*>(frame.scanLine(y));
+		for (auto x = 0; x != width; ++x) {
+			const auto fx = (x / float64(width)) * aspect;
+			const auto a = std::sin(fx * 7.
+				+ seconds * 0.35
+				+ std::sin(fy * 11. - seconds * 0.5) * 1.5);
+			const auto b = std::sin(fy * (24. + fy * 18.)
+				- seconds * 0.8
+				+ std::sin(fx * 4. + seconds * 0.2));
+			const auto v = std::max(a * b, 0.);
+			const auto alpha = std::min(
+				v * v * v * weight * kWavesOpacity * strength,
+				1.);
+			const auto a8 = int(std::round(alpha * color.alpha()));
+			line[x] = (uint32(a8) << 24)
+				| (uint32(color.red() * a8 / 255) << 16)
+				| (uint32(color.green() * a8 / 255) << 8)
+				| uint32(color.blue() * a8 / 255);
+		}
+	}
+	p.save();
+	p.setRenderHint(QPainter::SmoothPixmapTransform);
+	p.drawImage(QRect(QPoint(), fill), frame);
+	p.restore();
+}
+
+void PaintGarlands(
+		QPainter &p,
+		QSize fill,
+		int top,
+		QColor wire,
+		float64 seconds) {
+	const auto scale = style::ConvertFloatScale(1.);
 	const auto width = float64(fill.width());
-	const auto level = fill.height() * kHorizonLevel;
-	const auto step = style::ConvertFloatScale(kLightStep);
-	const auto radius = style::ConvertFloatScale(kLightRadius);
-	const auto glowRadius = style::ConvertFloatScale(kLightGlowRadius);
-	const auto count = int(width / step);
+	const auto height = float64(fill.height());
+	if (width < 1. || height <= top) {
+		return;
+	}
+	const auto &bulbs = Bulbs(p.device()->devicePixelRatio());
+	auto index = 0;
+	const auto paintString = [&](
+			const std::vector<QPointF> &points,
+			float64 brightness) {
+		auto path = QPainterPath(points.front());
+		for (const auto &point : points) {
+			path.lineTo(point);
+		}
+		p.setBrush(Qt::NoBrush);
+		p.setPen(QPen(
+			WithOpacity(wire, kWireOpacity * brightness),
+			scale));
+		p.drawPath(path);
+
+		const auto step = kLightStep * scale;
+		const auto shift = QPointF(1., 1.) * kLightGlowRadius * scale;
+		auto left = step / 2.;
+		for (auto i = 1; i < int(points.size()); ++i) {
+			const auto delta = points[i] - points[i - 1];
+			const auto length = std::hypot(delta.x(), delta.y());
+			for (; left < length; left += step) {
+				const auto center = points[i - 1] + delta * (left / length);
+				const auto phase = Random(index, 1) * 2. * M_PI;
+				const auto speed = 0.6 + 0.6 * Random(index, 2);
+				const auto light = brightness
+					* (0.7 + 0.3 * std::sin(seconds * speed + phase));
+				p.setOpacity(light);
+				p.drawImage(center - shift, bulbs[index % bulbs.size()]);
+				++index;
+			}
+			left -= length;
+		}
+		p.setOpacity(1.);
+	};
+
+	// Everything along the top stays above the horizon.
+	const auto room = std::max(height * kHorizonLevel - top, 0.);
+	const auto paintTop = [&](
+			float64 span,
+			float64 sag,
+			float64 shift,
+			float64 brightness) {
+		const auto spans = std::max(int(std::round(width / (span * scale))), 1);
+		const auto spanWidth = width / spans;
+		const auto depth = std::min(sag * scale, room * kGarlandRoomShare);
+		auto points = std::vector<QPointF>();
+		const auto count = (spans + 1) * kGarlandSegments;
+		for (auto i = 0; i <= count; ++i) {
+			const auto part = i / float64(kGarlandSegments);
+			const auto u = part - std::floor(part);
+			points.emplace_back(
+				(part - shift) * spanWidth,
+				top + depth * 4. * u * (1. - u));
+		}
+		paintString(points, brightness);
+	};
+	const auto paintSide = [&](float64 x, float64 phase) {
+		const auto length = (height - top) * kGarlandSideShare;
+		auto points = std::vector<QPointF>();
+		const auto count = kGarlandSegments * 2;
+		for (auto i = 0; i <= count; ++i) {
+			const auto y = length * i / count;
+			points.emplace_back(
+				x + 4. * scale * std::sin(y / (26. * scale) + phase),
+				top + y);
+		}
+		paintString(points, 0.8);
+	};
 
 	p.save();
-	p.setRenderHint(QPainter::Antialiasing);
-	p.setPen(Qt::NoPen);
-	for (auto i = 0; i < count; ++i) {
-		const auto x = (width - (count - 1) * step) / 2. + i * step;
-		const auto edge = 1. - std::abs(2. * x / width - 1.);
-		const auto phase = Random(i, 1) * 2. * M_PI;
-		const auto speed = 0.4 + 0.4 * Random(i, 2);
-		const auto light = std::min(edge * 2., 1.)
-			* (0.65 + 0.35 * std::sin(seconds * speed + phase));
-		const auto tint = tints[i % tints.size()];
-		const auto center = QPointF(x, level);
-		auto glow = QRadialGradient(center, glowRadius);
-		glow.setColorAt(0., WithOpacity(tint, kLightGlowOpacity * light));
-		glow.setColorAt(1., WithOpacity(tint, 0.));
-		p.setBrush(glow);
-		p.drawEllipse(center, glowRadius, glowRadius);
-		p.setBrush(WithOpacity(tint, kLightOpacity * light));
-		p.drawEllipse(center, radius, radius);
-	}
+	p.setRenderHints(QPainter::Antialiasing
+		| QPainter::SmoothPixmapTransform);
+	paintTop(310., 74., 0.5, 0.55);
+	paintTop(220., 42., 0., 1.);
+	paintSide(12. * scale, 0.);
+	paintSide(width - 12. * scale, M_PI);
 	p.restore();
 }
 
