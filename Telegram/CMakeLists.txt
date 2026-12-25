@@ -2945,6 +2945,10 @@ PRIVATE
     zengram/zengram_crack_shape.h
     zengram/zengram_details.cpp
     zengram/zengram_details.h
+    zengram/zengram_garland.cpp
+    zengram/zengram_garland.h
+    zengram/zengram_hidden_chats.cpp
+    zengram/zengram_hidden_chats.h
     zengram/zengram_history.cpp
     zengram/zengram_history.h
     zengram/zengram_links.cpp

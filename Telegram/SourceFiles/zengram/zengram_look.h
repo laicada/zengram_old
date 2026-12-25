@@ -25,10 +25,11 @@ struct Values {
 	int zenWaves = 100;
 	bool zenRipples = true;
 	bool zenMessageRing = false;
-	bool zenWinter = true;
 	bool zenGlow = true;
 	bool zenSound = true;
 	bool zenSurfacing = true;
+	bool winterSnow = true;
+	bool winterGarlands = true;
 
 	friend inline bool operator==(const Values &, const Values &) = default;
 };
@@ -44,12 +45,15 @@ enum class Zen {
 	Water,
 	Ripples,
 	MessageRing,
-	Winter, // December to February, only in the ZEN themes themselves.
 	Glow,
 	Sound,
 	Surfacing,
 };
 [[nodiscard]] bool ZenWanted(bool zenTheme);
 [[nodiscard]] bool ZenEffect(Zen effect);
+
+// In any theme, from December to February.
+[[nodiscard]] bool WinterSnow();
+[[nodiscard]] bool WinterGarlands();
 
 } // namespace Zengram::Look

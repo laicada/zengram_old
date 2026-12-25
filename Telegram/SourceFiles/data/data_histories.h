@@ -143,6 +143,20 @@ public:
 		};
 	}
 
+	struct AlbumRequest {
+		Zengram::SendItems items; // One for each of the medias.
+		QVector<MTPInputSingleMedia> medias;
+		MTPmessages_SendMultiMedia::Flags flags;
+		TimeId scheduled = 0;
+		PeerData *sendAs = nullptr;
+		BusinessShortcutId shortcutId = 0;
+		EffectId effectId = 0;
+		int starsPaid = 0;
+	};
+	// Leaves out the messages deleted before the request is really sent.
+	[[nodiscard]] static auto PrepareAlbum(AlbumRequest &&album)
+	-> Fn<PreparedMessage(not_null<History*>, FullReplyTo)>;
+
 	void checkTopicCreated(FullMsgId rootId, MsgId realRoot);
 	void checkReplyTargetSent(FullMsgId localId, MsgId realId);
 	void discardCreatingTopic(not_null<History*> history, MsgId rootId);

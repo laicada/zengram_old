@@ -101,6 +101,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_main_menu.h"
 #include "window/window_session_controller.h"
 #include "window/window_slide_animation.h"
+#include "zengram/zengram_garland.h"
 #include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
@@ -317,6 +318,7 @@ Widget::Widget(
 					return open;
 				}) | rpl::to_empty));
 	}
+	Zengram::AddGarland(_scroll.data(), 9);
 	_scrollToTop->raise();
 	_lockUnlock->toggle(false, anim::type::instant);
 	_addStory->toggle(false, anim::type::instant);

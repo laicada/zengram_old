@@ -365,6 +365,14 @@ void Editor::fillBackground(not_null<Ui::VerticalLayout*> container) {
 	Ui::AddSkip(container);
 	Ui::AddDivider(container);
 	Ui::AddSkip(container);
+	Ui::AddSubsectionTitle(container, rpl::single(Tr("Winter", "Зима")));
+	addToggle(container, Tr("Snow", "Снег"), &Values::winterSnow);
+	addToggle(container, Tr("Garlands", "Гирлянды"), &Values::winterGarlands);
+	Ui::AddSkip(container);
+	Ui::AddDividerText(container, rpl::single(Tr(
+		"In chats with any theme, from December to February.",
+		"В чатах с любой темой, с декабря по февраль.")));
+	Ui::AddSkip(container);
 	Ui::AddSubsectionTitle(container, rpl::single(Tr("Text", "Текст")));
 	addButton(container, Tr("Font…", "Шрифт…"), [=] {
 		chooseFont();
@@ -407,10 +415,6 @@ void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
 		&Values::zenMessageRing);
 	addToggle(
 		container,
-		Tr("Snow and garlands in winter", "Снег и гирлянды зимой"),
-		&Values::zenWinter);
-	addToggle(
-		container,
 		Tr("Glow on own messages", "Свечение своих сообщений"),
 		&Values::zenGlow);
 	addToggle(
@@ -423,10 +427,8 @@ void Editor::fillZen(not_null<Ui::VerticalLayout*> container) {
 		&Values::zenSurfacing);
 	Ui::AddSkip(container);
 	Ui::AddDividerText(container, rpl::single(Tr(
-		"ZEN themes don't need the first switch. Snow and garlands appear only "
-		"in ZEN themes, from December to February.",
-		"В темах ZEN первый переключатель не нужен. Снег и гирлянды видны "
-		"только в темах ZEN, с декабря по февраль.")));
+		"ZEN themes don't need the first switch.",
+		"В темах ZEN первый переключатель не нужен.")));
 }
 
 void Editor::addZenBackground(not_null<Ui::VerticalLayout*> container) {

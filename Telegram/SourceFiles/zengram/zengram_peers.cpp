@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/notify/data_notify_settings.h"
 #include "zengram/zengram_screenshot.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_hidden_chats.h"
 
 #include <QtWidgets/QApplication>
 
@@ -195,6 +196,7 @@ void RefreshLocalPins(not_null<Main::Session*> session);
 void StartSession(not_null<Main::Session*> session) {
 	StartApp();
 	StartCrack(session);
+	StartHiddenChats(session);
 
 	EnabledValue(
 		Option::LocalPins

@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_ghost.h"
+#include "zengram/zengram_hidden_chats.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_calls.h"
@@ -114,6 +115,8 @@ public:
 	[[nodiscard]] std::vector<not_null<Data::Thread*>> selected() const;
 	[[nodiscard]] bool hasSelected() const;
 
+	void appendFound(not_null<History*> history);
+	void appendFoundHidden(const QStringList &words);
 	void peopleReceived(
 		const QString &query,
 		const QVector<MTPPeer> &my,
@@ -1901,6 +1904,7 @@ void ShareBox::Inner::updateFilter(QString filter) {
 			refresh();
 		} else {
 			_filtered = _chatsIndexed->filtered(words);
+			appendFoundHidden(words);
 			refresh();
 
 			_searching = true;
@@ -1949,14 +1953,42 @@ void ShareBox::Inner::applyChatFilter(FilterId id) {
 	}
 	if (!_filter.isEmpty()) {
 		// Rows in _filtered may belong to the just destroyed list.
-		_filtered = _chatsIndexed->filtered(
-			_filter.split(' ', Qt::SkipEmptyParts));
+		const auto words = _filter.split(' ', Qt::SkipEmptyParts);
+		_filtered = _chatsIndexed->filtered(words);
 
 		// Global results are deduplicated against the list, refill them.
 		_byUsernameFiltered.clear();
 		d_byUsernameFiltered.clear();
+		appendFoundHidden(words);
 	}
 	refresh();
+}
+
+void ShareBox::Inner::appendFound(not_null<History*> history) {
+	const auto peer = history->peer;
+	if ((!history->asForum()
+		&& !IsCommunity(peer)
+		&& !_descriptor.filterCallback(history))
+		|| _chatsIndexed->getRow(history)
+		|| base::contains(_byUsernameFiltered, peer)) {
+		return;
+	}
+	_byUsernameFiltered.push_back(peer);
+	d_byUsernameFiltered.push_back(std::make_unique<Chat>(
+		history,
+		_st.item,
+		[=] { repaintChat(peer); }));
+	updateChatName(d_byUsernameFiltered.back().get());
+	initChatRestriction(d_byUsernameFiltered.back().get());
+}
+
+void ShareBox::Inner::appendFoundHidden(const QStringList &words) {
+	// Zengram: hidden chats are not in the list, but can be found.
+	for (const auto &history : Zengram::FindHiddenChats(
+			_descriptor.session,
+			words)) {
+		appendFound(history);
+	}
 }
 
 void ShareBox::Inner::peopleReceived(
@@ -1974,24 +2006,7 @@ void ShareBox::Inner::peopleReceived(
 		for (const auto &data : list) {
 			if (const auto peer = _descriptor.session->data().peerLoaded(
 					peerFromMTP(data))) {
-				const auto history = _descriptor.session->data().history(
-					peer);
-				if (!history->asForum()
-					&& !IsCommunity(peer)
-					&& !_descriptor.filterCallback(history)) {
-					continue;
-				} else if (history && _chatsIndexed->getRow(history)) {
-					continue;
-				} else if (base::contains(_byUsernameFiltered, peer)) {
-					continue;
-				}
-				_byUsernameFiltered.push_back(peer);
-				d_byUsernameFiltered.push_back(std::make_unique<Chat>(
-					history,
-					_st.item,
-					[=] { repaintChat(peer); }));
-				updateChatName(d_byUsernameFiltered.back().get());
-				initChatRestriction(d_byUsernameFiltered.back().get());
+				appendFound(_descriptor.session->data().history(peer));
 			}
 		}
 	};

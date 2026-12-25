@@ -7,12 +7,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/settings/info_settings_widget.h"
 
+#include "base/random.h"
 #include "info/info_memento.h"
 #include "menu/menu_send.h"
 #include "settings/sections/settings_information.h"
 #include "settings/sections/settings_main.h"
 #include "settings/settings_common_session.h"
 #include "ui/ui_utility.h"
+#include "zengram/zengram_garland.h"
 
 namespace Info {
 namespace Settings {
@@ -21,6 +23,17 @@ Memento::Memento(not_null<UserData*> self, Type type)
 : ContentMemento(Tag{ self })
 , _type(type) {
 }
+
+namespace {
+
+// The main page and random other ones, the choice lasts until a restart.
+[[nodiscard]] bool HasGarland(const Type &type) {
+	static const auto seed = base::RandomValue<uint32>();
+	return (type == ::Settings::MainId())
+		|| !(qHash(quintptr(type.get()), seed) % 3);
+}
+
+} // namespace
 
 Section Memento::section() const {
 	return Section(_type);
@@ -156,6 +169,10 @@ Widget::Widget(
 		) | rpl::filter([](not_null<QEvent*> e) {
 			return e->type() == QEvent::Wheel;
 		}));
+	}
+
+	if (HasGarland(_type)) {
+		Zengram::AddGarland(this, 12);
 	}
 }
 
