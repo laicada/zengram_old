@@ -16,6 +16,10 @@
 3. Нажмите кнопку, войдите в Cloudflare и вставьте токен бота (`BOT_TOKEN`)
    и адрес канала (`CHANNEL`, `@zengram_crack`).
 
+   Токен вставляйте только в поле `BOT_TOKEN` на странице Cloudflare. Если он
+   попал в чат, письмо или на скриншот, сначала отправьте BotFather команду
+   `/revoke`: старый токен перестанет работать, а новый вставьте в это поле.
+
    [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/laicada/zengram/tree/main/server/crack)
 4. Откройте адрес, который покажет Cloudflare. Там должно быть «Готово».
 
