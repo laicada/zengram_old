@@ -120,9 +120,16 @@ jobs:
       # A cache saved before libraries_prune.sh kept tinyasr and tinylid has
       # their stages marked done without their sources, so tdesktop_rust
       # cannot rebuild. Forget such stages: prepare.py then clones them again.
-      - name: Repair pruned Rust sources.
+      - name: Repair stages marked done without their files.
         shell: bash
         run: |
+          # A jom stage whose archive failed to unpack is marked done anyway.
+          tp="$TBUILD/ThirdParty"
+          if [ -f "$tp/cache_keys/jom" ] && ! ls "$tp"/jom/jom.exe "$tp"/jom/*/jom.exe >/dev/null 2>&1; then
+            echo "Re-fetching jom: jom.exe is missing."
+            rm -f "$tp/cache_keys/jom"
+            rm -rf "$tp/jom"
+          fi
           cd "$LibrariesPath" 2>/dev/null || exit 0
           for crate in tinyasr tinylid; do
             if [ -f "cache_keys/$crate" ] && [ ! -f "$crate/Cargo.toml" ]; then
