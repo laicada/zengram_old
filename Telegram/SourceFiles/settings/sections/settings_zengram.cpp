@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_crack.h"
 #include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_updater.h"
@@ -331,9 +332,44 @@ void BuildSpy(SectionBuilder &builder) {
 		"История правок в меню сообщения. Хранится до выхода из Zengram.");
 }
 
+void BuildCrack(SectionBuilder &builder) {
+	const auto session = builder.session();
+	const auto controller = builder.controller();
+	AddTitle(
+		builder,
+		"crack_title",
+		Tr("Profile crack", "Трещина в профиле"),
+		{ u"crack"_q, u"profile"_q });
+	const auto toggle = builder.addButton({
+		.id = u"zengram/crack"_q,
+		.title = rpl::single(
+			Tr("Show that I use Zengram", "Показывать, что я в Zengram")),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = ::Zengram::OwnCrackValue(session),
+		.keywords = { u"crack"_q, u"profile"_q, u"badge"_q },
+	});
+	if (toggle) {
+		toggle->toggledChanges(
+		) | rpl::filter([=](bool shown) {
+			return (shown != ::Zengram::OwnCrack(session));
+		}) | rpl::on_next([=](bool shown) {
+			::Zengram::SetOwnCrack(session, controller->uiShow(), shown);
+		}, toggle->lifetime());
+	}
+	AddDivider(
+		builder,
+		"Other Zengram users will see a thin crack in your profile. "
+		"A bot keeps the list, so a chat with it will appear. The list has "
+		"no names, but anyone who knows your ID can check if you are in it.",
+		"Другие пользователи Zengram увидят в вашем профиле тонкую трещину. "
+		"Список ведёт бот, с ним появится чат. Имён в списке нет, но тот, кто "
+		"знает ваш ID, сможет проверить, есть ли вы в нём.");
+}
+
 void BuildPrivacyCategory(SectionBuilder &builder) {
 	BuildGhost(builder);
 	BuildStreamer(builder);
+	BuildCrack(builder);
 	BuildMetadata(builder);
 	BuildSpy(builder);
 }

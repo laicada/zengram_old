@@ -1,0 +1,23 @@
+{
+  "name": "zengram-crack",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "BOT_TOKEN": {
+        "description": "Токен бота от [@BotFather](https://t.me/BotFather)"
+      },
+      "CHANNEL": {
+        "description": "Адрес публичного канала для списка, например `@my_channel`"
+      }
+    }
+  }
+}
