@@ -1,0 +1,16 @@
+name: Stage build
+on: push
+permissions:
+  contents: write
+  actions: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh run download 51740316552 --dir dl
+          find dl -type f -exec sha256sum {} +
+          gh release upload build-0.1.2 --clobber $(find dl -type f)
