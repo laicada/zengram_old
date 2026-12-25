@@ -36,6 +36,13 @@ struct HeldSend {
 
 // The error type that a send request gets when it is cancelled here.
 [[nodiscard]] QString SendCancelledError();
+[[nodiscard]] bool IsSendCancelled(const QString &errorType);
+
+// The messages could be deleted while the request was held: returns the
+// indices of those that still exist, or all of them if none does.
+[[nodiscard]] std::vector<int> ExistingItems(
+	not_null<Main::Session*> session,
+	const SendItems &items);
 
 // Undo send: when the option is on, holds a prepared message for a few
 // seconds, with an "Undo" toast. Returns true when the message is held:

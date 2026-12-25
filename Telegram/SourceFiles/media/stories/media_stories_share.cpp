@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "settings/settings_credits_graphics.h"
+#include "zengram/zengram_ghost.h"
 
 namespace Media::Stories {
 
@@ -139,6 +140,11 @@ namespace Media::Stories {
 				message.action.clearDraft = false;
 				api->sendMessage(std::move(message));
 			}
+			// The comment above is scheduled as well then.
+			auto ghostOptions = options;
+			Zengram::ApplyGhostSchedule(ghostOptions, thread->peer(), false);
+			const auto scheduled = ghostOptions.scheduled;
+
 			const auto session = &thread->session();
 			const auto threadPeer = thread->peer();
 			const auto threadHistory = thread->owningHistory();
@@ -152,7 +158,7 @@ namespace Media::Stories {
 			if (silentPost) {
 				sendFlags |= SendFlag::f_silent;
 			}
-			if (options.scheduled) {
+			if (scheduled) {
 				sendFlags |= SendFlag::f_schedule_date;
 				if (options.scheduleRepeatPeriod) {
 					sendFlags |= SendFlag::f_schedule_repeat_period;
@@ -198,7 +204,7 @@ namespace Media::Stories {
 					MTP_long(randomId),
 					MTPReplyMarkup(),
 					MTPVector<MTPMessageEntity>(),
-					MTP_int(options.scheduled),
+					MTP_int(scheduled),
 					MTP_int(options.scheduleRepeatPeriod),
 					MTP_inputPeerEmpty(),
 					Data::ShortcutIdToMTP(session, options.shortcutId),

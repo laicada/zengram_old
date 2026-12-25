@@ -1206,6 +1206,83 @@ int Histories::sendPreparedMessage(
 		std::move(fail));
 }
 
+auto Histories::PrepareAlbum(AlbumRequest &&album)
+-> Fn<PreparedMessage(not_null<History*>, FullReplyTo)> {
+	Expects(!album.medias.isEmpty());
+	Expects(album.items.ids.size() == album.medias.size());
+
+	return [album = std::move(album)](
+			not_null<History*> history,
+			FullReplyTo replyTo) -> PreparedMessage {
+		const auto session = &history->session();
+		const auto existing = Zengram::ExistingItems(session, album.items);
+		const auto count = int(existing.size());
+		const auto starsPaid = int(int64(album.starsPaid)
+			* count
+			/ int(album.medias.size()));
+		const auto sendAs = album.sendAs
+			? album.sendAs->input()
+			: MTP_inputPeerEmpty();
+		const auto shortcut = ShortcutIdToMTP(session, album.shortcutId);
+		if (count > 1) {
+			auto medias = QVector<MTPInputSingleMedia>();
+			medias.reserve(count);
+			for (const auto index : existing) {
+				medias.push_back(album.medias[index]);
+			}
+			return MTPmessages_SendMultiMedia(
+				MTP_flags(album.flags),
+				history->peer->input(),
+				ReplyToForMTP(history, replyTo),
+				MTP_vector<MTPInputSingleMedia>(std::move(medias)),
+				MTP_int(album.scheduled),
+				sendAs,
+				shortcut,
+				MTP_long(album.effectId),
+				MTP_long(starsPaid));
+		}
+		const auto &single = album.medias[existing.front()].data();
+		using Multi = MTPmessages_SendMultiMedia::Flag;
+		using Flag = MTPmessages_SendMedia::Flag;
+		const auto flag = [&](Multi multi, Flag one) {
+			return (album.flags & multi) ? one : Flag(0);
+		};
+		const auto entities = single.ventities();
+		return MTPmessages_SendMedia(
+			MTP_flags(Flag(0)
+				| flag(Multi::f_reply_to, Flag::f_reply_to)
+				| flag(Multi::f_silent, Flag::f_silent)
+				| flag(
+					Multi::f_update_stickersets_order,
+					Flag::f_update_stickersets_order)
+				| flag(Multi::f_schedule_date, Flag::f_schedule_date)
+				| flag(Multi::f_send_as, Flag::f_send_as)
+				| flag(
+					Multi::f_quick_reply_shortcut,
+					Flag::f_quick_reply_shortcut)
+				| flag(Multi::f_effect, Flag::f_effect)
+				| flag(Multi::f_invert_media, Flag::f_invert_media)
+				| flag(
+					Multi::f_allow_paid_stars,
+					Flag::f_allow_paid_stars)
+				| (entities ? Flag::f_entities : Flag(0))),
+			history->peer->input(),
+			ReplyToForMTP(history, replyTo),
+			single.vmedia(),
+			single.vmessage(),
+			single.vrandom_id(),
+			MTPReplyMarkup(),
+			entities ? *entities : MTPVector<MTPMessageEntity>(),
+			MTP_int(album.scheduled),
+			MTPint(), // schedule_repeat_period
+			sendAs,
+			shortcut,
+			MTP_long(album.effectId),
+			MTP_long(starsPaid),
+			MTPSuggestedPost());
+	};
+}
+
 int Histories::sendPreparedMessageNow(
 		not_null<History*> history,
 		FullReplyTo replyTo,

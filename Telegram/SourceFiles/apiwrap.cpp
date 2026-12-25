@@ -601,7 +601,7 @@ void ApiWrap::sendMessageFail(
 		not_null<PeerData*> peer,
 		uint64 randomId,
 		FullMsgId itemId) {
-	if (error == u"CLIENT_"_q + Zengram::SendCancelledError()) {
+	if (Zengram::IsSendCancelled(error)) {
 		// The local message is destroyed already.
 		if (randomId) {
 			_session->data().unregisterMessageRandomId(randomId);
@@ -5774,7 +5774,7 @@ void ApiWrap::sendMultiPaidMedia(
 	const auto groupId = album->groupId;
 	auto &options = album->options;
 	const auto randomId = album->items.front().randomId;
-	auto medias = album->items | ranges::views::transform([](
+	const auto medias = album->items | ranges::views::transform([](
 			const SendingAlbum::Item &part) {
 		Assert(part.media.has_value());
 		return MTPInputMedia(part.media->data().vmedia());
@@ -5820,19 +5820,25 @@ void ApiWrap::sendMultiPaidMedia(
 
 	auto &histories = history->owner().histories();
 	const auto itemId = item->fullId();
-	album->sent = true;
-	histories.sendPreparedMessage(
-		history,
-		replyTo,
-		randomId,
-		Data::Histories::PrepareMessage<MTPmessages_SendMedia>(
+	const auto sendItems = albumSendItems(album);
+	const auto existingMedias = [=, session = _session] {
+		auto result = QVector<MTPInputMedia>();
+		for (const auto i : Zengram::ExistingItems(session, sendItems)) {
+			result.push_back(medias[i]);
+		}
+		return result;
+	};
+	auto message = [=, session = _session, options = options](
+			not_null<History*> history,
+			FullReplyTo replyTo) {
+		return Data::Histories::PrepareMessage<MTPmessages_SendMedia>(
 			MTP_flags(flags),
 			peer->input(),
 			Data::Histories::ReplyToPlaceholder(),
 			MTP_inputMediaPaidMedia(
 				MTP_flags(0),
 				MTP_long(options.price),
-				MTP_vector<MTPInputMedia>(std::move(medias)),
+				MTP_vector<MTPInputMedia>(existingMedias()),
 				MTPstring()),
 			MTP_string(caption.text),
 			MTP_long(randomId),
@@ -5841,11 +5847,19 @@ void ApiWrap::sendMultiPaidMedia(
 			MTP_int(options.scheduled),
 			MTP_int(options.scheduleRepeatPeriod),
 			(options.sendAs ? options.sendAs->input() : MTP_inputPeerEmpty()),
-			Data::ShortcutIdToMTP(_session, options.shortcutId),
+			Data::ShortcutIdToMTP(session, options.shortcutId),
 			MTP_long(options.effectId),
 			MTP_long(starsPaid),
 			Api::SuggestToMTP(options.suggest)
-		), [=](const MTPUpdates &result, const MTP::Response &response) {
+		)(history, replyTo);
+	};
+	album->sent = true;
+	histories.sendPreparedMessage(
+		history,
+		replyTo,
+		randomId,
+		std::move(message),
+		[=](const MTPUpdates &result, const MTP::Response &response) {
 		if (const auto album = _sendingAlbums.take(groupId)) {
 			const auto copy = (*album)->items;
 			auto items = std::vector<not_null<HistoryItem*>>();
@@ -5862,7 +5876,7 @@ void ApiWrap::sendMultiPaidMedia(
 		_sendingAlbums.remove(groupId);
 		if (done) done(false);
 		sendMessageFail(error, peer, randomId, itemId);
-	}, albumSendItems(album));
+	}, sendItems);
 }
 
 void ApiWrap::sendAlbumWithUploaded(
@@ -6002,18 +6016,16 @@ void ApiWrap::sendAlbumIfReady(not_null<SendingAlbum*> album) {
 		history,
 		replyTo,
 		uint64(0), // randomId
-		Data::Histories::PrepareMessage<MTPmessages_SendMultiMedia>(
-			MTP_flags(flags),
-			peer->input(),
-			Data::Histories::ReplyToPlaceholder(),
-			MTP_vector<MTPInputSingleMedia>(medias),
-			MTP_int(album->options.scheduled),
-			//MTP_int(album->options.scheduleRepeatPeriod),
-			(sendAs ? sendAs->input() : MTP_inputPeerEmpty()),
-			Data::ShortcutIdToMTP(_session, album->options.shortcutId),
-			MTP_long(album->options.effectId),
-			MTP_long(starsPaid)
-		), [=](const MTPUpdates &result, const MTP::Response &response) {
+		Data::Histories::PrepareAlbum({
+			.items = albumSendItems(album),
+			.medias = std::move(medias),
+			.flags = flags,
+			.scheduled = album->options.scheduled,
+			.sendAs = sendAs,
+			.shortcutId = album->options.shortcutId,
+			.effectId = album->options.effectId,
+			.starsPaid = starsPaid,
+		}), [=](const MTPUpdates &result, const MTP::Response &response) {
 		_sendingAlbums.remove(groupId);
 	}, [=](const MTP::Error &error, const MTP::Response &response) {
 		if (const auto album = _sendingAlbums.take(groupId)) {

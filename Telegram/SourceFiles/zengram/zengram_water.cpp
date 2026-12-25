@@ -99,6 +99,7 @@ constexpr auto kRingBubbleInset = 60.;
 		p.setBrush(WithOpacity(tint, kLightOpacity));
 		p.drawEllipse(center, radius, radius);
 		p.end();
+		image.setDevicePixelRatio(1.);
 		cache.push_back(std::move(image));
 	}
 	return cache;
@@ -182,18 +183,40 @@ void PaintWaves(
 	const auto width = size.width();
 	const auto height = size.height();
 	const auto aspect = width / float64(height);
+
+	// sin(column + row) is computed from the parts, without a sine per pixel.
+	struct Column {
+		float64 sinA = 0.;
+		float64 cosA = 0.;
+		float64 sinB = 0.;
+		float64 cosB = 0.;
+	};
+	auto columns = std::vector<Column>(width);
+	for (auto x = 0; x != width; ++x) {
+		const auto fx = (x / float64(width)) * aspect;
+		const auto a = fx * 7. + seconds * 0.35;
+		const auto b = std::sin(fx * 4. + seconds * 0.2);
+		columns[x] = {
+			.sinA = std::sin(a),
+			.cosA = std::cos(a),
+			.sinB = std::sin(b),
+			.cosB = std::cos(b),
+		};
+	}
 	for (auto y = 0; y != height; ++y) {
 		const auto fy = y / float64(height);
 		const auto weight = 0.2 + 0.8 * fy * fy;
+		const auto rowA = std::sin(fy * 11. - seconds * 0.5) * 1.5;
+		const auto rowB = fy * (24. + fy * 18.) - seconds * 0.8;
+		const auto sinRowA = std::sin(rowA);
+		const auto cosRowA = std::cos(rowA);
+		const auto sinRowB = std::sin(rowB);
+		const auto cosRowB = std::cos(rowB);
 		const auto line = reinterpret_cast<uint32*>(frame.scanLine(y));
 		for (auto x = 0; x != width; ++x) {
-			const auto fx = (x / float64(width)) * aspect;
-			const auto a = std::sin(fx * 7.
-				+ seconds * 0.35
-				+ std::sin(fy * 11. - seconds * 0.5) * 1.5);
-			const auto b = std::sin(fy * (24. + fy * 18.)
-				- seconds * 0.8
-				+ std::sin(fx * 4. + seconds * 0.2));
+			const auto &column = columns[x];
+			const auto a = column.sinA * cosRowA + column.cosA * sinRowA;
+			const auto b = column.sinB * cosRowB + column.cosB * sinRowB;
 			const auto v = std::max(a * b, 0.);
 			const auto alpha = std::min(
 				v * v * v * weight * kWavesOpacity * strength,
@@ -223,24 +246,29 @@ void PaintGarlands(
 	if (width < 1. || height <= top) {
 		return;
 	}
-	const auto &bulbs = Bulbs(p.device()->devicePixelRatio());
+	const auto ratio = p.device()->devicePixelRatio();
+	const auto &bulbs = Bulbs(ratio);
 	auto index = 0;
 	const auto paintString = [&](
 			const std::vector<QPointF> &points,
 			float64 brightness) {
-		auto path = QPainterPath(points.front());
-		for (const auto &point : points) {
-			path.lineTo(point);
-		}
-		p.setBrush(Qt::NoBrush);
+		// One long path is stroked tens of times slower than separate lines.
 		p.setPen(QPen(
 			WithOpacity(wire, kWireOpacity * brightness),
-			scale));
-		p.drawPath(path);
+			scale,
+			Qt::SolidLine,
+			Qt::FlatCap));
+		for (auto i = 1; i < int(points.size()); ++i) {
+			p.drawLine(points[i - 1], points[i]);
+		}
 
 		const auto step = kLightStep * scale;
 		const auto shift = QPointF(1., 1.) * kLightGlowRadius * scale;
 		auto left = step / 2.;
+
+		// Bulbs are painted in real pixels, scaling images costs more.
+		p.save();
+		p.scale(1. / ratio, 1. / ratio);
 		for (auto i = 1; i < int(points.size()); ++i) {
 			const auto delta = points[i] - points[i - 1];
 			const auto length = std::hypot(delta.x(), delta.y());
@@ -251,12 +279,16 @@ void PaintGarlands(
 				const auto light = brightness
 					* (0.7 + 0.3 * std::sin(seconds * speed + phase));
 				p.setOpacity(light);
-				p.drawImage(center - shift, bulbs[index % bulbs.size()]);
+				const auto corner = (center - shift) * ratio;
+				p.drawImage(
+					int(std::round(corner.x())),
+					int(std::round(corner.y())),
+					bulbs[index % bulbs.size()]);
 				++index;
 			}
 			left -= length;
 		}
-		p.setOpacity(1.);
+		p.restore();
 	};
 
 	// Everything along the top stays above the horizon.
@@ -294,8 +326,7 @@ void PaintGarlands(
 	};
 
 	p.save();
-	p.setRenderHints(QPainter::Antialiasing
-		| QPainter::SmoothPixmapTransform);
+	p.setRenderHint(QPainter::Antialiasing);
 	paintTop(310., 74., 0.5, 0.55);
 	paintTop(220., 42., 0., 1.);
 	paintSide(12. * scale, 0.);
