@@ -29,13 +29,16 @@ constexpr auto kLightOpacity = 0.85;
 constexpr auto kLightGlowOpacity = 0.35;
 constexpr auto kWireOpacity = 0.22;
 constexpr auto kGarlandSegments = 24;
-constexpr auto kGarlandRoomShare = 0.8;
-constexpr auto kGarlandSideShare = 0.45;
+constexpr auto kGarlandRoomShare = 0.9;
+constexpr auto kGarlandMaxSag = 104.;
+constexpr auto kGarlandSideWidth = 44.;
+constexpr auto kGarlandSmallSpan = 130.;
+constexpr auto kGarlandBackSag = 1.7;
 
-constexpr auto kSnowAreaPerFlake = 24000.;
-constexpr auto kSnowMaxFlakes = 48;
-constexpr auto kSnowFarShare = 0.55;
-constexpr auto kSnowMeltDuration = 1.6;
+constexpr auto kSnowAreaPerFlake = 11000.;
+constexpr auto kSnowMaxFlakes = 100;
+constexpr auto kSnowDuration = 10.;
+constexpr auto kSnowAppear = 0.02;
 
 constexpr auto kRingRadius = 230.;
 constexpr auto kRingSquash = 0.42;
@@ -58,11 +61,49 @@ constexpr auto kRingBubbleInset = 60.;
 	return (value ^ (value >> 15)) / 4294967296.;
 }
 
-[[nodiscard]] QColor Mix(QColor a, QColor b, float64 ratio) {
-	return QColor::fromRgbF(
-		a.redF() + (b.redF() - a.redF()) * ratio,
-		a.greenF() + (b.greenF() - a.greenF()) * ratio,
-		a.blueF() + (b.blueF() - a.blueF()) * ratio);
+// The same snowflake and dots as in the main menu cover, in real pixels.
+[[nodiscard]] const std::vector<QImage> &SnowSprites(
+		float64 ratio,
+		QColor color) {
+	static auto cache = std::vector<QImage>();
+	static auto cacheRatio = 0.;
+	static auto cacheColor = QColor();
+	if (cacheRatio == ratio && cacheColor == color) {
+		return cache;
+	}
+	cacheRatio = ratio;
+	cacheColor = color;
+	cache.clear();
+	const auto scale = style::ConvertFloatScale(1.) * ratio;
+	const auto add = [&](float64 radius, Fn<void(QPainter&)> paint) {
+		const auto side = int(std::ceil(radius * 2. * scale)) + 2;
+		auto image = QImage(side, side, QImage::Format_ARGB32_Premultiplied);
+		image.fill(Qt::transparent);
+		auto p = QPainter(&image);
+		p.setRenderHint(QPainter::Antialiasing);
+		p.translate(side / 2., side / 2.);
+		p.scale(scale, scale);
+		paint(p);
+		p.end();
+		cache.push_back(std::move(image));
+	};
+	add(6.5, [&](QPainter &p) {
+		p.setPen(QPen(color, 1., Qt::SolidLine, Qt::RoundCap));
+		for (auto i = 0; i != 6; ++i) {
+			p.rotate(60.);
+			p.drawLine(QPointF(), QPointF(0., -6.));
+			p.drawLine(QPointF(0., -4.), QPointF(1.73, -5.));
+			p.drawLine(QPointF(0., -4.), QPointF(-1.73, -5.));
+		}
+	});
+	for (const auto radius : { 1.8, 2.6, 3.4, 4.2 }) {
+		add(radius, [&](QPainter &p) {
+			p.setPen(Qt::NoPen);
+			p.setBrush(color);
+			p.drawEllipse(QPointF(), radius, radius);
+		});
+	}
+	return cache;
 }
 
 [[nodiscard]] const std::vector<QImage> &Bulbs(float64 ratio) {
@@ -109,6 +150,85 @@ constexpr auto kRingBubbleInset = 60.;
 	return std::min(
 		fill.width() * kHorizonGlowWidth * kHorizonGlowSquash,
 		style::ConvertFloatScale(kHorizonGlowMaxHeight));
+}
+
+void PaintGarlandString(
+		QPainter &p,
+		const std::vector<QPointF> &points,
+		QColor wire,
+		float64 brightness,
+		float64 seconds,
+		int &index) {
+	const auto scale = style::ConvertFloatScale(1.);
+	const auto ratio = p.device()->devicePixelRatio();
+	const auto &bulbs = Bulbs(ratio);
+	// One long path is stroked tens of times slower than separate lines.
+	p.setPen(QPen(
+		WithOpacity(wire, kWireOpacity * brightness),
+		scale,
+		Qt::SolidLine,
+		Qt::FlatCap));
+	for (auto i = 1; i < int(points.size()); ++i) {
+		p.drawLine(points[i - 1], points[i]);
+	}
+
+	const auto step = kLightStep * scale;
+	const auto shift = QPointF(1., 1.) * kLightGlowRadius * scale;
+	auto left = step / 2.;
+
+	// Bulbs are painted in real pixels, scaling images costs more.
+	p.save();
+	p.scale(1. / ratio, 1. / ratio);
+	for (auto i = 1; i < int(points.size()); ++i) {
+		const auto delta = points[i] - points[i - 1];
+		const auto length = std::hypot(delta.x(), delta.y());
+		for (; left < length; left += step) {
+			const auto center = points[i - 1] + delta * (left / length);
+			const auto phase = Random(index, 1) * 2. * M_PI;
+			const auto speed = 0.6 + 0.6 * Random(index, 2);
+			const auto light = brightness
+				* (0.7 + 0.3 * std::sin(seconds * speed + phase));
+			p.setOpacity(light);
+			const auto corner = (center - shift) * ratio;
+			p.drawImage(
+				int(std::round(corner.x())),
+				int(std::round(corner.y())),
+				bulbs[index % bulbs.size()]);
+			++index;
+		}
+		left -= length;
+	}
+	p.restore();
+}
+
+// Spans of a string hanging between points at the same height.
+[[nodiscard]] std::vector<QPointF> GarlandSpans(
+		float64 width,
+		float64 span,
+		float64 top,
+		float64 sag,
+		float64 shift) {
+	const auto spans = std::max(int(std::round(width / span)), 1);
+	const auto spanWidth = width / spans;
+	const auto count = (spans + 1) * kGarlandSegments;
+	auto result = std::vector<QPointF>();
+	result.reserve(count + 1);
+	for (auto i = 0; i <= count; ++i) {
+		const auto part = i / float64(kGarlandSegments);
+		const auto u = part - std::floor(part);
+		result.emplace_back(
+			(part - shift) * spanWidth,
+			top + sag * 4. * u * (1. - u));
+	}
+	return result;
+}
+
+// Everything along the top stays above the horizon.
+[[nodiscard]] float64 GarlandRoom(QSize fill, int top) {
+	return std::clamp(
+		(fill.height() * kHorizonLevel - top) * kGarlandRoomShare,
+		0.,
+		style::ConvertFloatScale(kGarlandMaxSag));
 }
 
 [[nodiscard]] float64 RingStartRadius(QRect bubble) {
@@ -234,6 +354,17 @@ void PaintWaves(
 	p.restore();
 }
 
+QRegion GarlandsRegion(QSize fill, int top) {
+	const auto glow = style::ConvertFloatScale(kLightGlowRadius);
+	const auto side = int(std::ceil(
+		style::ConvertFloatScale(kGarlandSideWidth)));
+	const auto bottom = int(std::ceil(top + GarlandRoom(fill, top) + glow));
+	auto result = QRegion(0, 0, fill.width(), bottom);
+	result += QRect(0, 0, side, fill.height());
+	result += QRect(fill.width() - side, 0, side, fill.height());
+	return result;
+}
+
 void PaintGarlands(
 		QPainter &p,
 		QSize fill,
@@ -246,132 +377,125 @@ void PaintGarlands(
 	if (width < 1. || height <= top) {
 		return;
 	}
-	const auto ratio = p.device()->devicePixelRatio();
-	const auto &bulbs = Bulbs(ratio);
 	auto index = 0;
 	const auto paintString = [&](
 			const std::vector<QPointF> &points,
 			float64 brightness) {
-		// One long path is stroked tens of times slower than separate lines.
-		p.setPen(QPen(
-			WithOpacity(wire, kWireOpacity * brightness),
-			scale,
-			Qt::SolidLine,
-			Qt::FlatCap));
-		for (auto i = 1; i < int(points.size()); ++i) {
-			p.drawLine(points[i - 1], points[i]);
-		}
-
-		const auto step = kLightStep * scale;
-		const auto shift = QPointF(1., 1.) * kLightGlowRadius * scale;
-		auto left = step / 2.;
-
-		// Bulbs are painted in real pixels, scaling images costs more.
-		p.save();
-		p.scale(1. / ratio, 1. / ratio);
-		for (auto i = 1; i < int(points.size()); ++i) {
-			const auto delta = points[i] - points[i - 1];
-			const auto length = std::hypot(delta.x(), delta.y());
-			for (; left < length; left += step) {
-				const auto center = points[i - 1] + delta * (left / length);
-				const auto phase = Random(index, 1) * 2. * M_PI;
-				const auto speed = 0.6 + 0.6 * Random(index, 2);
-				const auto light = brightness
-					* (0.7 + 0.3 * std::sin(seconds * speed + phase));
-				p.setOpacity(light);
-				const auto corner = (center - shift) * ratio;
-				p.drawImage(
-					int(std::round(corner.x())),
-					int(std::round(corner.y())),
-					bulbs[index % bulbs.size()]);
-				++index;
-			}
-			left -= length;
-		}
-		p.restore();
+		PaintGarlandString(p, points, wire, brightness, seconds, index);
 	};
 
-	// Everything along the top stays above the horizon.
-	const auto room = std::max(height * kHorizonLevel - top, 0.);
+	const auto room = GarlandRoom(fill, top) / kGarlandMaxSag;
 	const auto paintTop = [&](
 			float64 span,
 			float64 sag,
 			float64 shift,
 			float64 brightness) {
-		const auto spans = std::max(int(std::round(width / (span * scale))), 1);
-		const auto spanWidth = width / spans;
-		const auto depth = std::min(sag * scale, room * kGarlandRoomShare);
-		auto points = std::vector<QPointF>();
-		const auto count = (spans + 1) * kGarlandSegments;
-		for (auto i = 0; i <= count; ++i) {
-			const auto part = i / float64(kGarlandSegments);
-			const auto u = part - std::floor(part);
-			points.emplace_back(
-				(part - shift) * spanWidth,
-				top + depth * 4. * u * (1. - u));
-		}
+		const auto points = GarlandSpans(
+			width,
+			span * scale,
+			top,
+			sag * room,
+			shift);
 		paintString(points, brightness);
 	};
-	const auto paintSide = [&](float64 x, float64 phase) {
-		const auto length = (height - top) * kGarlandSideShare;
+	const auto paintSide = [&](
+			float64 x,
+			float64 phase,
+			float64 share,
+			float64 brightness) {
+		const auto length = (height - top) * share;
 		auto points = std::vector<QPointF>();
-		const auto count = kGarlandSegments * 2;
+		const auto count = std::max(int(length / (8. * scale)), 1);
 		for (auto i = 0; i <= count; ++i) {
 			const auto y = length * i / count;
 			points.emplace_back(
 				x + 4. * scale * std::sin(y / (26. * scale) + phase),
 				top + y);
 		}
-		paintString(points, 0.8);
+		paintString(points, brightness);
 	};
 
 	p.save();
 	p.setRenderHint(QPainter::Antialiasing);
-	paintTop(310., 74., 0.5, 0.55);
+	paintTop(400., kGarlandMaxSag, 0.25, 0.45);
+	paintTop(310., 74., 0.5, 0.65);
 	paintTop(220., 42., 0., 1.);
-	paintSide(12. * scale, 0.);
-	paintSide(width - 12. * scale, M_PI);
+	paintSide(12. * scale, 0., 1., 0.85);
+	paintSide(width - 12. * scale, M_PI, 1., 0.85);
+	paintSide(28. * scale, M_PI, 0.6, 0.5);
+	paintSide(width - 28. * scale, 0., 0.6, 0.5);
+	p.restore();
+}
+
+int GarlandHeight(int sag) {
+	return int(std::ceil(
+		sag * kGarlandBackSag + style::ConvertFloatScale(kLightGlowRadius)));
+}
+
+void PaintGarland(
+		QPainter &p,
+		int width,
+		int sag,
+		QColor wire,
+		float64 seconds) {
+	if (width <= 0) {
+		return;
+	}
+	const auto span = style::ConvertFloatScale(kGarlandSmallSpan);
+	auto index = 0;
+	p.save();
+	p.setRenderHint(QPainter::Antialiasing);
+	PaintGarlandString(
+		p,
+		GarlandSpans(width, span * 1.4, 0., sag * kGarlandBackSag, 0.5),
+		wire,
+		0.5,
+		seconds,
+		index);
+	PaintGarlandString(
+		p,
+		GarlandSpans(width, span, 0., sag, 0.),
+		wire,
+		1.,
+		seconds,
+		index);
 	p.restore();
 }
 
 void PaintSnow(QPainter &p, QSize fill, QColor color, float64 seconds) {
 	const auto width = float64(fill.width());
 	const auto height = float64(fill.height());
-	const auto level = height * kHorizonLevel;
 	const auto scale = style::ConvertFloatScale(1.);
 	const auto count = std::min(
 		int(width * height / (kSnowAreaPerFlake * scale * scale)),
 		kSnowMaxFlakes);
-	const auto white = Mix(color, Qt::white, 0.6);
+	const auto ratio = p.device()->devicePixelRatio();
+	const auto &sprites = SnowSprites(ratio, color);
 
 	p.save();
-	p.setRenderHint(QPainter::Antialiasing);
-	p.setPen(Qt::NoPen);
+	p.scale(1. / ratio, 1. / ratio);
 	for (auto i = 0; i < count; ++i) {
-		const auto depth = std::max(Random(i, 1) - kSnowFarShare, 0.)
-			/ (1. - kSnowFarShare);
-		const auto land = level + (height * 0.9 - level) * depth;
-		const auto speed = (12. + 14. * depth + 5. * Random(i, 2)) * scale;
-		const auto falling = land / speed;
-		const auto period = falling + kSnowMeltDuration;
-		const auto total = seconds / period + Random(i, 3);
+		const auto duration = kSnowDuration + 0.5 * Random(i, 1);
+		const auto total = seconds / duration + Random(i, 2);
 		const auto cycle = std::floor(total);
-		const auto elapsed = (total - cycle) * period;
-		const auto melted = std::clamp(
-			(elapsed - falling) / kSnowMeltDuration,
-			0.,
-			1.);
-		const auto start = Random(i, 4 + uint32(int64(cycle) & 0xFFFF));
-		const auto sway = std::sin(elapsed * 0.6 + i) * 7. * scale;
-		const auto radius = (0.8 + 0.8 * depth) * scale;
-		const auto opacity = (0.3 + 0.12 * depth)
-			* std::min(elapsed, 1.)
-			* (1. - melted);
-		p.setBrush(WithOpacity(white, opacity));
-		p.drawEllipse(
-			QPointF(start * width + sway, std::min(elapsed * speed, land)),
-			radius * (1. + melted),
-			radius * (1. - 0.6 * melted));
+		const auto progress = total - cycle;
+		const auto salt = 8 * uint32(int64(cycle) & 0xFFFFFF);
+		const auto random = [&](uint32 index) {
+			return Random(i, salt + index);
+		};
+		const auto angle = (70. + 40. * random(3)) * M_PI / 180.;
+		const auto distance = (140. + 28. * random(4)) * scale * progress;
+		const auto x = random(5) * width + std::cos(angle) * distance;
+		const auto y = (random(6) * 1.1 - 0.1) * height
+			+ std::sin(angle) * distance;
+		const auto &sprite = (random(7) < 0.5)
+			? sprites.front()
+			: sprites[1 + int(random(8) * (sprites.size() - 1))];
+		p.setOpacity(std::min(progress / kSnowAppear, 1.) * (1. - progress));
+		p.drawImage(
+			int(std::round(x * ratio - sprite.width() / 2.)),
+			int(std::round(y * ratio - sprite.height() / 2.)),
+			sprite);
 	}
 	p.restore();
 }
