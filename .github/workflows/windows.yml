@@ -120,9 +120,16 @@ jobs:
       # A cache saved before libraries_prune.sh kept tinyasr and tinylid has
       # their stages marked done without their sources, so tdesktop_rust
       # cannot rebuild. Forget such stages: prepare.py then clones them again.
-      - name: Repair pruned Rust sources.
+      - name: Repair stages marked done without their files.
         shell: bash
         run: |
+          # A jom stage whose archive failed to unpack is marked done anyway.
+          tp="$TBUILD/ThirdParty"
+          if [ -f "$tp/cache_keys/jom" ] && ! ls "$tp"/jom/jom.exe "$tp"/jom/*/jom.exe >/dev/null 2>&1; then
+            echo "Re-fetching jom: jom.exe is missing."
+            rm -f "$tp/cache_keys/jom"
+            rm -rf "$tp/jom"
+          fi
           cd "$LibrariesPath" 2>/dev/null || exit 0
           for crate in tinyasr tinylid; do
             if [ -f "cache_keys/$crate" ] && [ ! -f "$crate/Cargo.toml" ]; then
@@ -139,7 +146,9 @@ jobs:
 
       - name: Libraries.
         id: libs
-        timeout-minutes: 290
+        # A cold run fills the disk after about three hours and then cannot
+        # save its cache; stopping earlier keeps each run's work.
+        timeout-minutes: 160
         continue-on-error: true
         shell: pwsh
         run: |
@@ -147,6 +156,9 @@ jobs:
           # breakpad's dump_syms needs ATL, which the runner lacks for the
           # 14.44 toolset; Telegram does not use it (upstream's own switch).
           $env:SKIP_DUMPSYMS = "1"
+          # Windows PowerShell, which prepare.py calls, must not load
+          # PowerShell 7's modules: its Expand-Archive fails there.
+          $env:PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"
           & cmd /c "%TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent 2>&1" | Tee-Object -FilePath "$env:RUNNER_TEMP\libraries.log"
           exit $LASTEXITCODE
 

@@ -16,6 +16,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "zengram/zengram_garland.h"
 
+#include <QtCore/QCoreApplication>
+
 namespace Info {
 namespace Settings {
 
@@ -168,6 +170,9 @@ Widget::Widget(
 		setViewport(_pinnedToTop->events(
 		) | rpl::filter([](not_null<QEvent*> e) {
 			return e->type() == QEvent::Wheel;
+		}) | rpl::before_next([=](not_null<QEvent*> e) {
+			// These sections handle the swipe back on themselves.
+			QCoreApplication::sendEvent(_inner, e);
 		}));
 	}
 
