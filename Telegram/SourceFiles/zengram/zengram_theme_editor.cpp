@@ -58,6 +58,7 @@ constexpr auto kDefaultRadiusSmall = 6;
 enum class Tab {
 	Colors,
 	Bubbles,
+	View,
 	Background,
 	Zen,
 };
@@ -105,6 +106,7 @@ private:
 	void showTab(Tab tab);
 	void fillColors(not_null<Ui::VerticalLayout*> container);
 	void fillBubbles(not_null<Ui::VerticalLayout*> container);
+	void fillView(not_null<Ui::VerticalLayout*> container);
 	void fillBackground(not_null<Ui::VerticalLayout*> container);
 	void fillZen(not_null<Ui::VerticalLayout*> container);
 
@@ -125,6 +127,10 @@ private:
 		not_null<Ui::VerticalLayout*> container,
 		QString title,
 		bool Values::*field);
+	void addChoice(
+		not_null<Ui::VerticalLayout*> container,
+		std::vector<QString> titles,
+		int Values::*field);
 	void addButton(
 		not_null<Ui::VerticalLayout*> container,
 		QString title,
@@ -185,7 +191,8 @@ Editor::Editor(QWidget*, not_null<Window::Controller*> window)
 
 	_tabs->setSections({
 		Tr("Colors", "Цвета"),
-		Tr("Bubbles", "Пузыри"),
+		Tr("Messages", "Сообщения"),
+		Tr("View", "Вид"),
 		Tr("Chat", "Фон"),
 		u"ZEN"_q,
 	});
@@ -215,6 +222,7 @@ void Editor::showTab(Tab tab) {
 	switch (tab) {
 	case Tab::Colors: fillColors(raw); break;
 	case Tab::Bubbles: fillBubbles(raw); break;
+	case Tab::View: fillView(raw); break;
 	case Tab::Background: fillBackground(raw); break;
 	case Tab::Zen: fillZen(raw); break;
 	}
@@ -268,6 +276,28 @@ void Editor::fillBubbles(not_null<Ui::VerticalLayout*> container) {
 	const auto &look = Look::Current();
 	const auto px = Tr(" px", " пкс");
 	Ui::AddSkip(container);
+	Ui::AddSubsectionTitle(container, rpl::single(Tr("Layout", "Раскладка")));
+	addToggle(
+		container,
+		Tr("All messages on the left", "Все сообщения слева"),
+		&Values::allLeft);
+	addToggle(
+		container,
+		Tr("Userpics next to messages", "Аватарки собеседников в чате"),
+		&Values::chatUserpics);
+	addSlider(
+		container,
+		Tr("Space between messages", "Расстояние между сообщениями"),
+		0,
+		24,
+		2,
+		look.gap,
+		px,
+		[](Values &values, int value) { values.gap = value; });
+	Ui::AddSkip(container);
+	Ui::AddDivider(container);
+	Ui::AddSkip(container);
+	Ui::AddSubsectionTitle(container, rpl::single(Tr("Message shape", "Вид сообщений")));
 	addSlider(
 		container,
 		Tr("Corner radius", "Скругление"),
@@ -314,7 +344,7 @@ void Editor::fillBubbles(not_null<Ui::VerticalLayout*> container) {
 		u"%"_q,
 		[](Values &values, int value) { values.opacity = value; });
 	Ui::AddSkip(container);
-	addToggle(container, Tr("Bubble tail", "Хвостик у пузыря"), &Values::tails);
+	addToggle(container, Tr("Message tail", "Хвостик у сообщения"), &Values::tails);
 	addToggle(
 		container,
 		Tr("Thin outline", "Тонкая обводка"),
@@ -327,9 +357,12 @@ void Editor::fillBubbles(not_null<Ui::VerticalLayout*> container) {
 	Ui::AddDividerText(container, rpl::single(Tr(
 		"Glow needs ZEN effects.",
 		"Для свечения нужны эффекты ZEN.")));
-	addButton(container, Tr("Reset bubbles", "Сбросить пузыри"), [=] {
+	addButton(container, Tr("Reset messages", "Сбросить сообщения"), [=] {
 		changeLook([](Values &values) {
 			const auto defaults = Values();
+			values.allLeft = defaults.allLeft;
+			values.chatUserpics = defaults.chatUserpics;
+			values.gap = defaults.gap;
 			values.radiusLarge = defaults.radiusLarge;
 			values.radiusSmall = defaults.radiusSmall;
 			values.glow = defaults.glow;
@@ -340,6 +373,31 @@ void Editor::fillBubbles(not_null<Ui::VerticalLayout*> container) {
 		});
 		showTab(Tab::Bubbles);
 	});
+}
+
+void Editor::fillView(not_null<Ui::VerticalLayout*> container) {
+	Ui::AddSkip(container);
+	Ui::AddSubsectionTitle(
+		container,
+		rpl::single(Tr("Userpic shape", "Форма аватарок")));
+	addChoice(container, {
+		Tr("Circle", "Круг"),
+		Tr("Rounded square", "Скруглённый квадрат"),
+		Tr("Square", "Квадрат"),
+	}, &Values::userpicShape);
+	Ui::AddDivider(container);
+	Ui::AddSkip(container);
+	Ui::AddSubsectionTitle(
+		container,
+		rpl::single(Tr("Unread counters", "Счётчики непрочитанных")));
+	addChoice(container, {
+		Tr("Number", "Число"),
+		Tr("Dot only", "Только точка"),
+		Tr("Hidden", "Не показывать"),
+	}, &Values::counters);
+	Ui::AddDividerText(container, rpl::single(Tr(
+		"Counters in the chat list. Mentions and reactions are always shown.",
+		"Счётчики в списке чатов. Упоминания и реакции видны всегда.")));
 }
 
 void Editor::fillBackground(not_null<Ui::VerticalLayout*> container) {
@@ -589,6 +647,28 @@ void Editor::addToggle(
 	) | rpl::on_next([=](bool toggled) {
 		changeLook([=](Values &values) { values.*field = toggled; });
 	}, button->lifetime());
+}
+
+void Editor::addChoice(
+		not_null<Ui::VerticalLayout*> container,
+		std::vector<QString> titles,
+		int Values::*field) {
+	const auto group = std::make_shared<Ui::RadiobuttonGroup>(
+		Look::Current().*field);
+	for (auto i = 0; i != int(titles.size()); ++i) {
+		container->add(
+			object_ptr<Ui::Radiobutton>(
+				container,
+				group,
+				i,
+				titles[i],
+				st::settingsSendType),
+			st::settingsSendTypePadding);
+	}
+	group->setChangedCallback([=](int value) {
+		changeLook([=](Values &values) { values.*field = value; });
+	});
+	Ui::AddSkip(container);
 }
 
 void Editor::addButton(

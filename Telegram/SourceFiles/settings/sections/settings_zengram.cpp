@@ -622,7 +622,7 @@ void BuildAppearanceCategory(SectionBuilder &builder) {
 	AddDivider(
 		builder,
 		"Colors, bubbles, background and ZEN effects.",
-		"Цвета, пузыри, фон и эффекты ZEN.");
+		"Цвета, сообщения, фон и эффекты ZEN.");
 
 	AddTitle(
 		builder,

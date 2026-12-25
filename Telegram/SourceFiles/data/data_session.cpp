@@ -2361,6 +2361,16 @@ void Session::requestViewResize(not_null<ViewElement*> view) {
 	notifyViewLayoutChange(view);
 }
 
+void Session::requestAllViewsResize() {
+	auto all = std::vector<not_null<ViewElement*>>();
+	for (const auto &[item, views] : _views) {
+		all.insert(end(all), begin(views), end(views));
+	}
+	for (const auto &view : all) {
+		requestViewResize(view);
+	}
+}
+
 rpl::producer<not_null<ViewElement*>> Session::viewResizeRequest() const {
 	return _viewResizeRequest.events();
 }
