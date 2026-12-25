@@ -147,6 +147,9 @@ jobs:
           # breakpad's dump_syms needs ATL, which the runner lacks for the
           # 14.44 toolset; Telegram does not use it (upstream's own switch).
           $env:SKIP_DUMPSYMS = "1"
+          # Windows PowerShell, which prepare.py calls, must not load
+          # PowerShell 7's modules: its Expand-Archive fails there.
+          $env:PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"
           & cmd /c "%TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent 2>&1" | Tee-Object -FilePath "$env:RUNNER_TEMP\libraries.log"
           exit $LASTEXITCODE
 
