@@ -18,6 +18,9 @@ namespace Zengram {
 	not_null<Main::Session*> session,
 	const QString &list,
 	PeerId peer);
+[[nodiscard]] std::vector<PeerId> PeersInList(
+	not_null<Main::Session*> session,
+	const QString &list);
 void SetPeerInList(
 	not_null<Main::Session*> session,
 	const QString &list,

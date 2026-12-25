@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h" // remove when History::paintUserpic accepts QPainter
 #include "window/notifications_manager.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_hidden_chats.h"
 
 #include "styles/style_dialogs.h"
 
@@ -3492,6 +3493,8 @@ bool History::shouldBeInChatList() const {
 	} else if (const auto broadcast = peer->asChannel()
 		; broadcast && broadcast->inNews()) {
 		return false;
+	} else if (Zengram::IsHiddenChat(peer)) {
+		return false;
 	} else if (isPinnedDialog(FilterId())) {
 		return true;
 	} else if (const auto channel = peer->asChannel()) {
@@ -3603,6 +3606,7 @@ void History::applyDialog(
 	if (const auto ttl = data.vttl_period()) {
 		peer->setMessagesTTL(ttl->v);
 	}
+	Zengram::CheckHiddenChat(this);
 	owner().histories().dialogEntryApplied(this);
 }
 

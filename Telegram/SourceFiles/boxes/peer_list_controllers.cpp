@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h" // showPeerHistory()
+#include "zengram/zengram_hidden_chats.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat_helpers.h"
@@ -266,6 +267,15 @@ void PeerListGlobalSearchController::searchQuery(const QString &query) {
 	if (_query != query) {
 		_query = query;
 		_requestId = 0;
+		// Zengram: hidden chats are not in the list, but can be found.
+		const auto words = TextUtilities::PrepareSearchWords(_query);
+		if (!words.isEmpty()) {
+			for (const auto &history : Zengram::FindHiddenChats(
+					_session,
+					words)) {
+				delegate()->peerListSearchAddRow(history->peer);
+			}
+		}
 		if (!_query.isEmpty() && !searchInCache()) {
 			_timer.callOnce(AutoSearchTimeout);
 		} else {
