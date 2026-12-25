@@ -13,6 +13,11 @@ namespace Zengram::Look {
 struct Values {
 	int radiusLarge = -1; // Bubble corners in px at 100%, -1 for default.
 	int radiusSmall = -1;
+	bool allLeft = false; // Own messages on the left too.
+	bool chatUserpics = true; // Userpics next to messages in groups.
+	int gap = 0; // Extra px between messages at 100%.
+	int userpicShape = 0; // UserpicShape.
+	int counters = 0; // Counters.
 	int glow = 100;
 	int shadow = 0;
 	int opacity = 100;
@@ -33,6 +38,20 @@ struct Values {
 
 	friend inline bool operator==(const Values &, const Values &) = default;
 };
+
+enum class UserpicShape {
+	Circle,
+	Rounded,
+	Square,
+};
+[[nodiscard]] UserpicShape CurrentUserpicShape();
+
+enum class Counters {
+	Number,
+	Dot,
+	Hidden,
+};
+[[nodiscard]] Counters CurrentCounters();
 
 [[nodiscard]] const Values &Current();
 void Set(const Values &values);

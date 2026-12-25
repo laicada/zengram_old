@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/image/image_prepare.h"
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
+#include "zengram/zengram_look.h"
 
 #include <cmath>
 
@@ -141,7 +142,13 @@ void ValidateUserpicCache(
 
 	const auto full = QSize(size, size);
 	const auto version = style::PaletteVersion();
-	const auto shapeValue = static_cast<uint32>(shape) & 3;
+	using Look = Zengram::Look::UserpicShape;
+	const auto look = (shape == PeerUserpicShape::Circle
+		|| shape == PeerUserpicShape::Auto)
+		? Zengram::Look::CurrentUserpicShape()
+		: Look::Circle;
+	const auto shapeValue = (static_cast<uint32>(shape) & 3)
+		| (static_cast<uint32>(look) << 2);
 	const auto regenerate = (view.cached.size() != QSize(size, size))
 		|| (view.shape != shapeValue)
 		|| (cloud && !view.empty.null())
@@ -167,7 +174,13 @@ void ValidateUserpicCache(
 				Images::CornersMask(size
 					* Ui::ForumUserpicRadiusMultiplier()
 					/ style::DevicePixelRatio()));
-		} else {
+		} else if (look == Look::Rounded) {
+			view.cached = Images::Round(
+				std::move(view.cached),
+				Images::CornersMask(size
+					* Ui::ForumUserpicRadiusMultiplier()
+					/ style::DevicePixelRatio()));
+		} else if (look == Look::Circle) {
 			view.cached = Images::Circle(std::move(view.cached));
 		}
 	} else {
@@ -187,6 +200,16 @@ void ValidateUserpicCache(
 				size,
 				size,
 				size * Ui::ForumUserpicRadiusMultiplier());
+		} else if (look == Look::Rounded) {
+			empty->paintRounded(
+				p,
+				0,
+				0,
+				size,
+				size,
+				size * Ui::ForumUserpicRadiusMultiplier());
+		} else if (look == Look::Square) {
+			empty->paintSquare(p, 0, 0, size, size);
 		} else {
 			empty->paintCircle(p, 0, 0, size, size);
 		}
