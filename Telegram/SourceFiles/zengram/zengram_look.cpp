@@ -6,6 +6,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "zengram/zengram_look.h"
 
+#include "core/application.h"
+#include "data/data_session.h"
+#include "main/main_account.h"
+#include "main/main_domain.h"
+#include "main/main_session.h"
 #include "settings.h"
 #include "ui/cached_round_corners.h"
 #include "ui/chat/chat_style.h"
@@ -37,6 +42,11 @@ struct State {
 	auto result = QJsonObject();
 	result.insert(u"radius_large"_q, values.radiusLarge);
 	result.insert(u"radius_small"_q, values.radiusSmall);
+	result.insert(u"all_left"_q, values.allLeft);
+	result.insert(u"chat_userpics"_q, values.chatUserpics);
+	result.insert(u"gap"_q, values.gap);
+	result.insert(u"userpic_shape"_q, values.userpicShape);
+	result.insert(u"counters"_q, values.counters);
 	result.insert(u"glow"_q, values.glow);
 	result.insert(u"shadow"_q, values.shadow);
 	result.insert(u"opacity"_q, values.opacity);
@@ -49,10 +59,11 @@ struct State {
 	result.insert(u"zen_waves"_q, values.zenWaves);
 	result.insert(u"zen_ripples"_q, values.zenRipples);
 	result.insert(u"zen_message_ring"_q, values.zenMessageRing);
-	result.insert(u"zen_winter"_q, values.zenWinter);
 	result.insert(u"zen_glow"_q, values.zenGlow);
 	result.insert(u"zen_sound"_q, values.zenSound);
 	result.insert(u"zen_surfacing"_q, values.zenSurfacing);
+	result.insert(u"winter_snow"_q, values.winterSnow);
+	result.insert(u"winter_garlands"_q, values.winterGarlands);
 	return result;
 }
 
@@ -72,6 +83,11 @@ struct State {
 	};
 	number("radius_large", result.radiusLarge, -1, 32);
 	number("radius_small", result.radiusSmall, -1, 32);
+	flag("all_left", result.allLeft);
+	flag("chat_userpics", result.chatUserpics);
+	number("gap", result.gap, 0, 24);
+	number("userpic_shape", result.userpicShape, 0, 2);
+	number("counters", result.counters, 0, 2);
 	number("glow", result.glow, 0, 300);
 	number("shadow", result.shadow, 0, 100);
 	number("opacity", result.opacity, 30, 100);
@@ -84,10 +100,11 @@ struct State {
 	number("zen_waves", result.zenWaves, 0, 300);
 	flag("zen_ripples", result.zenRipples);
 	flag("zen_message_ring", result.zenMessageRing);
-	flag("zen_winter", result.zenWinter);
 	flag("zen_glow", result.zenGlow);
 	flag("zen_sound", result.zenSound);
 	flag("zen_surfacing", result.zenSurfacing);
+	flag("winter_snow", result.winterSnow);
+	flag("winter_garlands", result.winterGarlands);
 	return result;
 }
 
@@ -118,7 +135,26 @@ void Save(const Values &values) {
 	}
 }
 
+void RelayoutMessages() {
+	if (!Core::IsAppLaunched()) {
+		return;
+	}
+	for (const auto &[index, account] : Core::App().domain().accounts()) {
+		if (account->sessionExists()) {
+			account->session().data().requestAllViewsResize();
+		}
+	}
+}
+
 } // namespace
+
+UserpicShape CurrentUserpicShape() {
+	return UserpicShape(Current().userpicShape);
+}
+
+Counters CurrentCounters() {
+	return Counters(Current().counters);
+}
 
 const Values &Current() {
 	return Loaded().values;
@@ -129,8 +165,14 @@ void Set(const Values &values) {
 	if (state.values == values) {
 		return;
 	}
+	const auto relayout = (state.values.allLeft != values.allLeft)
+		|| (state.values.chatUserpics != values.chatUserpics)
+		|| (state.values.gap != values.gap);
 	state.values = values;
 	Save(values);
+	if (relayout) {
+		RelayoutMessages();
+	}
 	Ui::ResetBubbleCornerMasks();
 	Ui::SetZenEffects(ZenWanted(Window::Theme::IsZenTheme()));
 	Window::Theme::Background()->appliedEditedPalette();
@@ -167,14 +209,19 @@ bool ZenEffect(Zen effect) {
 	case Zen::Water: return values.zenWater && (values.zenWaves > 0);
 	case Zen::Ripples: return values.zenRipples;
 	case Zen::MessageRing: return values.zenMessageRing;
-	case Zen::Winter: return values.zenWinter
-		&& IsWinter(QDate::currentDate())
-		&& Window::Theme::IsZenTheme();
 	case Zen::Glow: return values.zenGlow && (values.glow > 0);
 	case Zen::Sound: return values.zenSound;
 	case Zen::Surfacing: return values.zenSurfacing;
 	}
 	Unexpected("Effect in Zengram::Look::ZenEffect.");
+}
+
+bool WinterSnow() {
+	return Current().winterSnow && IsWinter(QDate::currentDate());
+}
+
+bool WinterGarlands() {
+	return Current().winterGarlands && IsWinter(QDate::currentDate());
 }
 
 } // namespace Zengram::Look

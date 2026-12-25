@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/themes/window_theme.h" // IsNightMode.
 #include "window/section_widget.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_look.h"
 #include "zengram/zengram_peers.h"
 
 #include "styles/style_chat.h"
@@ -2897,6 +2898,7 @@ bool Element::hasOutLayout() const {
 
 bool Element::hasRightLayout() const {
 	return hasOutLayout()
+		&& !Zengram::Look::Current().allLeft
 		&& (_delegate->elementChatMode() != ElementChatMode::Wide);
 }
 

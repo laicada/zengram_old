@@ -7,12 +7,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/settings/info_settings_widget.h"
 
+#include "base/random.h"
 #include "info/info_memento.h"
 #include "menu/menu_send.h"
 #include "settings/sections/settings_information.h"
 #include "settings/sections/settings_main.h"
 #include "settings/settings_common_session.h"
 #include "ui/ui_utility.h"
+#include "zengram/zengram_garland.h"
 
 #include <QtCore/QCoreApplication>
 
@@ -23,6 +25,17 @@ Memento::Memento(not_null<UserData*> self, Type type)
 : ContentMemento(Tag{ self })
 , _type(type) {
 }
+
+namespace {
+
+// The main page and random other ones, the choice lasts until a restart.
+[[nodiscard]] bool HasGarland(const Type &type) {
+	static const auto seed = base::RandomValue<uint32>();
+	return (type == ::Settings::MainId())
+		|| !(qHash(quintptr(type.get()), seed) % 3);
+}
+
+} // namespace
 
 Section Memento::section() const {
 	return Section(_type);
@@ -161,6 +174,10 @@ Widget::Widget(
 			// These sections handle the swipe back on themselves.
 			QCoreApplication::sendEvent(_inner, e);
 		}));
+	}
+
+	if (HasGarland(_type)) {
+		Zengram::AddGarland(this, 12);
 	}
 }
 

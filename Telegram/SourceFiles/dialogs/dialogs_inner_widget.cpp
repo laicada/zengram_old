@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/dialogs_inner_widget.h"
 
+#include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_search.h"
 
 #include "api/api_chat_filters.h"
@@ -5036,6 +5037,14 @@ void InnerWidget::refreshFilterResults() {
 				append(add->chatsList()->indexed());
 			}
 			append(owner->contactsNoChatsList());
+			for (const auto &history : Zengram::FindHiddenChats(
+					&session(),
+					words)) {
+				_filterResultsGlobal.emplace(
+					Key(history),
+					std::make_unique<Row>(Key(history), 0, 0));
+				trackResultsHistory(history);
+			}
 		}
 	}
 	for (const auto &[key, row] : _filterResultsGlobal) {
@@ -5474,7 +5483,12 @@ void InnerWidget::peerSearchReceived(Api::PeerSearchResult result) {
 	const auto inlist = [&](not_null<PeerData*> peer) {
 		if (const auto history = peer->owner().historyLoaded(peer)) {
 			// Skip existing chats.
-			return history->inChatList();
+			return history->inChatList()
+				|| (Zengram::IsHiddenChat(peer)
+					&& ranges::contains(
+						_filterResults,
+						Key(history),
+						&FilterResult::key));
 		}
 		return false;
 	};

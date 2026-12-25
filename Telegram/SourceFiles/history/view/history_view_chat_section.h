@@ -293,6 +293,9 @@ private:
 	void resizeEvent(QResizeEvent *e) override;
 	void paintEvent(QPaintEvent *e) override;
 	void mousePressEvent(QMouseEvent *e) override;
+	bool paintsChatBackground() const override {
+		return true;
+	}
 	[[nodiscard]] bool contentOverlapped(const QRect &globalRect) override;
 
 	void showAnimatedHook(

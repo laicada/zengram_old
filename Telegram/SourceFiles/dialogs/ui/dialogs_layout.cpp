@@ -46,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_settings.h"
 
 #include "styles/style_dialogs.h"
+#include "zengram/zengram_look.h"
 #include "styles/style_dialogs_layout.h"
 #include "styles/style_widgets.h"
 #include "styles/style_window.h"
@@ -193,8 +194,13 @@ int PaintBadges(
 	};
 	auto initial = right;
 	auto painted = 0;
+	using Counters = Zengram::Look::Counters;
+	const auto counters = Zengram::Look::CurrentCounters();
+	if (counters == Counters::Hidden) {
+		badgesState.unread = false; // Mentions and reactions stay.
+	}
 	if (badgesState.unread
-		&& !badgesState.unreadCounter
+		&& (!badgesState.unreadCounter || counters == Counters::Dot)
 		&& context.st->unreadMarkDiameter > 0) {
 		const auto d = context.st->unreadMarkDiameter;
 		auto st = UnreadBadgeStyle();

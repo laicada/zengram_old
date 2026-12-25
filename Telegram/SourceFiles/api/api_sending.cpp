@@ -509,7 +509,8 @@ void SendMusicSelectionBatch(
 		for (const auto &item : requests) {
 			api->sendMessageFail(error, peer, item.randomId, item.localId);
 		}
-		if (done) {
+		// Undo send cancels the rest of the selection as well.
+		if (done && !Zengram::IsSendCancelled(error.type())) {
 			done(false, 0);
 		}
 	};
@@ -689,16 +690,16 @@ void SendMusicSelectionBatch(
 			history,
 			action.replyTo,
 			uint64(0),
-			Data::Histories::PrepareMessage<MTPmessages_SendMultiMedia>(
-				MTP_flags(sendFlags),
-				peer->input(),
-				Data::Histories::ReplyToPlaceholder(),
-				MTP_vector<MTPInputSingleMedia>(std::move(media)),
-				MTP_int(action.options.scheduled),
-				(sendAs ? sendAs->input() : MTP_inputPeerEmpty()),
-				Data::ShortcutIdToMTP(session, action.options.shortcutId),
-				MTP_long(action.options.effectId),
-				MTP_long(batchStarsPaid)),
+			Data::Histories::PrepareAlbum({
+				.items = sendItems,
+				.medias = std::move(media),
+				.flags = sendFlags,
+				.scheduled = action.options.scheduled,
+				.sendAs = sendAs,
+				.shortcutId = action.options.shortcutId,
+				.effectId = action.options.effectId,
+				.starsPaid = batchStarsPaid,
+			}),
 			sent,
 			retryOrFail,
 			std::move(sendItems));

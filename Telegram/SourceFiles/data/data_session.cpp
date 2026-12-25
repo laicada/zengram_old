@@ -96,6 +96,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "wallet/wallet_session.h"
 #include "wallet/wallet_transfer_messages.h"
 #include "window/notifications_manager.h"
+#include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_history.h"
 
 #include <QtCore/QMimeData>
@@ -2356,6 +2357,16 @@ void Session::requestViewResize(not_null<ViewElement*> view) {
 	view->setPendingResize();
 	_viewResizeRequest.fire_copy(view);
 	notifyViewLayoutChange(view);
+}
+
+void Session::requestAllViewsResize() {
+	auto all = std::vector<not_null<ViewElement*>>();
+	for (const auto &[item, views] : _views) {
+		all.insert(end(all), begin(views), end(views));
+	}
+	for (const auto &view : all) {
+		requestViewResize(view);
+	}
 }
 
 rpl::producer<not_null<ViewElement*>> Session::viewResizeRequest() const {
@@ -5884,13 +5895,16 @@ void Session::removeChatListEntry(Dialogs::Key key) {
 	}
 	Assert(entry->folderKnown());
 
+	// Zengram: a hidden chat stays pinned and returns to its place.
+	const auto keepPinned = key.history()
+		&& Zengram::IsHiddenChat(key.history()->peer);
 	for (const auto &filter : _chatsFilters->list()) {
 		const auto id = filter.id();
-		if (id && entry->isPinnedDialog(id)) {
+		if (id && !keepPinned && entry->isPinnedDialog(id)) {
 			setChatPinned(key, id, false);
 		}
 	}
-	if (entry->isPinnedDialog(FilterId())) {
+	if (!keepPinned && entry->isPinnedDialog(FilterId())) {
 		setChatPinned(key, FilterId(), false);
 	}
 	for (const auto &filter : _chatsFilters->list()) {

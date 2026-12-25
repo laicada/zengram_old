@@ -1791,8 +1791,10 @@ int Message::marginTop() const {
 			result += Ui::ZenEffects()
 				? st::msgZenAttachedSkip
 				: st::msgMarginTopAttached;
+			result += style::ConvertScale(Zengram::Look::Current().gap) / 2;
 		} else {
-			result += st::msgMargin.top();
+			result += st::msgMargin.top()
+				+ style::ConvertScale(Zengram::Look::Current().gap);
 		}
 	}
 	result += displayedDateHeight();
@@ -4010,7 +4012,7 @@ bool Message::hasTextLayout() const {
 }
 
 bool Message::hasFromPhoto() const {
-	if (isHidden()) {
+	if (isHidden() || !Zengram::Look::Current().chatUserpics) {
 		return false;
 	}
 	switch (context()) {

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
 
+#include "zengram/zengram_garland.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_updater.h"
 #include "zengram/zengram_version.h"
@@ -465,6 +466,8 @@ MainMenu::MainMenu(
 			}
 		}, lifetime());
 	}
+
+	Zengram::AddGarland(this, 20);
 
 	setupSwipe();
 }
