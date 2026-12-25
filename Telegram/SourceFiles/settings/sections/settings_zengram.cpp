@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_updater.h"
 #include "zengram/zengram_theme_editor.h"
@@ -547,6 +548,33 @@ void BuildChatsCategory(SectionBuilder &builder) {
 		builder,
 		"To pin locally, use the chat menu. Search filters are above the found messages. The registration date is approximate.",
 		"Закрепить локально можно в меню чата. Фильтры видны над найденными сообщениями. Дата регистрации примерная.");
+
+	const auto controller = builder.controller();
+	AddTitle(
+		builder,
+		"hidden_chats_title",
+		Tr("Hidden chats", "Скрытые чаты"),
+		{ u"hide"_q, u"hidden"_q });
+	builder.addButton({
+		.id = u"zengram/hidden_chats"_q,
+		.title = rpl::single(Tr("Hidden chats", "Скрытые чаты")),
+		.st = &st::settingsButtonNoIcon,
+		.label = (controller
+			? ::Zengram::HiddenChatsCountValue(
+				&controller->session()
+			) | rpl::map([](int count) {
+				return count ? QString::number(count) : Tr("None", "Нет");
+			})
+			: rpl::producer<QString>()),
+		.onClick = [=] {
+			::Zengram::ShowHiddenChatsBox(controller);
+		},
+		.keywords = { u"hide"_q, u"hidden"_q },
+	});
+	AddDivider(
+		builder,
+		"Hide a chat with a right click. Private chats return with a new message, groups with a mention or a reply to you.",
+		"Скрыть чат: правой кнопкой по нему. Личный вернётся с новым сообщением, группа с упоминанием или ответом вам.");
 }
 
 // --- Channels and media ---

@@ -83,6 +83,21 @@ bool PeerInList(
 	return (i != end(lists)) && i->second.contains(peer.value);
 }
 
+std::vector<PeerId> PeersInList(
+		not_null<Main::Session*> session,
+		const QString &list) {
+	const auto &lists = Data(session).lists;
+	const auto i = lists.find(list);
+	auto result = std::vector<PeerId>();
+	if (i != end(lists)) {
+		result.reserve(i->second.size());
+		for (const auto value : i->second) {
+			result.push_back(PeerId(PeerIdHelper{ value }));
+		}
+	}
+	return result;
+}
+
 void SetPeerInList(
 		not_null<Main::Session*> session,
 		const QString &list,

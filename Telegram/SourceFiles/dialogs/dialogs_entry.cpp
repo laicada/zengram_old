@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/format_values.h"
 #include "ui/text/text_options.h"
 #include "ui/ui_utility.h"
+#include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_peers.h"
 
 #include "styles/style_dialogs.h" // st::dialogsTextWidthMin
@@ -469,7 +470,9 @@ not_null<Row*> Entry::addToChatList(
 void Entry::removeFromChatList(
 		FilterId filterId,
 		not_null<MainList*> list) {
-	if (isPinnedDialog(filterId)) {
+	const auto history = asHistory();
+	const auto keepPinned = history && Zengram::IsHiddenChat(history->peer);
+	if (!keepPinned && isPinnedDialog(filterId)) {
 		list->pinned()->setPinned(this, false);
 		owner().notifyPinnedDialogsOrderUpdated();
 	}
