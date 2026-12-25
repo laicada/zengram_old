@@ -27,6 +27,7 @@ void PaintWaves(
 	float64 strength);
 
 // Colored garlands hanging from the top and along the sides.
+[[nodiscard]] QRegion GarlandsRegion(QSize fill, int top);
 void PaintGarlands(
 	QPainter &p,
 	QSize fill,
@@ -34,7 +35,16 @@ void PaintGarlands(
 	QColor wire,
 	float64 seconds);
 
-// Rare snow. Far flakes melt at the horizon, near ones lower on the water.
+// A small garland along the top of some panel, the sag is already scaled.
+[[nodiscard]] int GarlandHeight(int sag);
+void PaintGarland(
+	QPainter &p,
+	int width,
+	int sag,
+	QColor wire,
+	float64 seconds);
+
+// Falling snow, looks like the one in the main menu cover.
 void PaintSnow(QPainter &p, QSize fill, QColor color, float64 seconds);
 
 // A circle on the water spreading from under a message bubble.

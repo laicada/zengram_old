@@ -57,8 +57,13 @@ constexpr auto kZenWaterFrameDelay = crl::time(66);
 		&& !PowerSaving::On(PowerSaving::kChatBackground);
 }
 
-[[nodiscard]] bool ZenSnowAnimated() {
-	return Zengram::Look::ZenEffect(Zengram::Look::Zen::Winter)
+[[nodiscard]] bool SnowAnimated() {
+	return Zengram::Look::WinterSnow()
+		&& !PowerSaving::On(PowerSaving::kChatBackground);
+}
+
+[[nodiscard]] bool GarlandsAnimated() {
+	return Zengram::Look::WinterGarlands()
 		&& !PowerSaving::On(PowerSaving::kChatBackground);
 }
 
@@ -72,7 +77,8 @@ constexpr auto kZenWaterFrameDelay = crl::time(66);
 	[[maybe_unused]] static const auto timer = [] {
 		const auto result = new base::Timer([] {
 			if (ZenWaterAnimated()
-				|| ZenSnowAnimated()
+				|| SnowAnimated()
+				|| GarlandsAnimated()
 				|| ZenRipplesAnimated()) {
 				ticks.fire({});
 			}
@@ -94,17 +100,24 @@ void PaintZenWater(QPainter &p, QSize fill) {
 		const auto now = ZenWaterAnimated() ? seconds : 0.;
 		paint(p, fill, color, now, look.zenWaves / 100.);
 	}
-	if (Zengram::Look::ZenEffect(Zengram::Look::Zen::Winter)) {
-		const auto animated = ZenSnowAnimated();
+}
+
+void PaintWinter(QPainter &p, QSize fill) {
+	const auto animated = !PowerSaving::On(PowerSaving::kChatBackground);
+	const auto seconds = animated ? (crl::now() / 1000.) : 0.;
+	if (Zengram::Look::WinterGarlands()) {
 		Zengram::Water::PaintGarlands(
 			p,
 			fill,
 			st::topBarHeight,
-			color,
-			animated ? seconds : 0.);
-		if (animated) {
-			Zengram::Water::PaintSnow(p, fill, color, seconds);
-		}
+			st::windowActiveTextFg->c,
+			seconds);
+	}
+	if (SnowAnimated()) {
+		const auto color = Theme::IsNightMode()
+			? QColor(230, 230, 230)
+			: anim::color(st::windowActiveTextFg->c, QColor(Qt::white), 0.35);
+		Zengram::Water::PaintSnow(p, fill, color, seconds);
 	}
 }
 
@@ -311,22 +324,29 @@ AbstractSectionWidget::AbstractSectionWidget(
 		update();
 	}, lifetime());
 
+	const auto skipGarlands = lifetime().make_state<bool>(false);
 	ZenTicks() | rpl::filter([=] {
-		return _controller->widget()->isActive();
+		return paintsChatBackground() && _controller->widget()->isActive();
 	}) | rpl::on_next([=] {
-		if (ZenSnowAnimated()) {
-			update();
-			return;
-		} else if (!ZenWaterAnimated()) {
-			return;
-		} else if (Zengram::Look::Current().zenWavesShown) {
+		const auto water = ZenWaterAnimated();
+		if (SnowAnimated()
+			|| (water && Zengram::Look::Current().zenWavesShown)) {
 			update();
 			return;
 		}
 		const auto content = _controller->content();
-		update(Zengram::Water::HorizonRect(
-			QSize(width(), content->height())
-		).translated(0, content->backgroundFromY()));
+		const auto fill = QSize(width(), content->height());
+		auto region = QRegion();
+		if (water) {
+			region += Zengram::Water::HorizonRect(fill);
+		}
+		*skipGarlands = !*skipGarlands; // Lights change slowly.
+		if (GarlandsAnimated() && !*skipGarlands) {
+			region += Zengram::Water::GarlandsRegion(fill, st::topBarHeight);
+		}
+		if (!region.isEmpty()) {
+			update(region.translated(0, content->backgroundFromY()));
+		}
 	}, lifetime());
 }
 
@@ -500,6 +520,14 @@ void SectionWidget::PaintBackground(
 		controller->content()->backgroundFromY(),
 		clip,
 		controller->isGifPausedAtLeastFor(GifPauseReason::Any));
+
+	if (clip.isEmpty()) {
+		return;
+	}
+	auto p = QPainter(widget);
+	p.setClipRect(clip);
+	p.translate(0, controller->content()->backgroundFromY());
+	PaintWinter(p, QSize(widget->width(), controller->content()->height()));
 }
 
 void SectionWidget::PaintBackground(

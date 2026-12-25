@@ -201,6 +201,9 @@ public:
 private:
 	void resizeEvent(QResizeEvent *e) override;
 	void paintEvent(QPaintEvent *e) override;
+	bool paintsChatBackground() const override {
+		return true;
+	}
 
 	void showAnimatedHook(
 		const Window::SectionSlideParams &params) override;

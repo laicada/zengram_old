@@ -85,6 +85,12 @@ public:
 	[[nodiscard]] virtual SendMenu::Details sendMenuDetails() const;
 	virtual bool processChosenSticker(ChatHelpers::FileChosen &&chosen);
 
+protected:
+	// Only such sections are repainted for the animated background.
+	[[nodiscard]] virtual bool paintsChatBackground() const {
+		return false;
+	}
+
 private:
 	const not_null<SessionController*> _controller;
 
