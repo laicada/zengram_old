@@ -311,7 +311,9 @@ AbstractSectionWidget::AbstractSectionWidget(
 		update();
 	}, lifetime());
 
-	ZenTicks() | rpl::on_next([=] {
+	ZenTicks() | rpl::filter([=] {
+		return _controller->widget()->isActive();
+	}) | rpl::on_next([=] {
 		if (ZenSnowAnimated()) {
 			update();
 			return;

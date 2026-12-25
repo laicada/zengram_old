@@ -210,6 +210,20 @@ QString SendCancelledError() {
 	return u"ZENGRAM_SEND_CANCELLED"_q;
 }
 
+bool IsSendCancelled(const QString &errorType) {
+	return (errorType == u"CLIENT_"_q + SendCancelledError());
+}
+
+std::vector<int> ExistingItems(
+		not_null<Main::Session*> session,
+		const SendItems &items) {
+	const auto all = ranges::views::ints(0, int(items.ids.size()));
+	auto result = all | ranges::views::filter([&](int index) {
+		return session->data().message(items.ids[index]) != nullptr;
+	}) | ranges::to_vector;
+	return result.empty() ? (all | ranges::to_vector) : result;
+}
+
 bool DelaySend(
 		not_null<History*> history,
 		uint64 randomId,
