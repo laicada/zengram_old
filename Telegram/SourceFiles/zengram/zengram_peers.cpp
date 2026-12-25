@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_account.h"
+#include "zengram/zengram_crack.h"
 #include "zengram/zengram_settings.h"
 #include "dialogs/dialogs_main_list.h"
 #include "dialogs/dialogs_indexed_list.h"
@@ -193,6 +194,7 @@ void RefreshLocalPins(not_null<Main::Session*> session);
 
 void StartSession(not_null<Main::Session*> session) {
 	StartApp();
+	StartCrack(session);
 
 	EnabledValue(
 		Option::LocalPins

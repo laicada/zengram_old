@@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/themes/window_theme.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_crack.h"
 #include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
@@ -652,6 +653,16 @@ TopBar::TopBar(
 	) | rpl::take(1) | rpl::on_next([=] {
 		setupPinnedToTopGifts(controller);
 		setupBirthdayEffect();
+		if (!_topic
+			&& !_savedMessages
+			&& (_source == Source::Profile || _source == Source::Stories)) {
+			Zengram::SetupProfileCrack(
+				this,
+				_peer,
+				controller->uiShow(),
+				_edgeColor.value(),
+				_progress.value());
+		}
 	}, lifetime());
 
 	if (_forumButton) {
