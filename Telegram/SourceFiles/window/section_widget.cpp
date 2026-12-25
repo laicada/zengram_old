@@ -324,8 +324,9 @@ AbstractSectionWidget::AbstractSectionWidget(
 		update();
 	}, lifetime());
 
+	const auto skipGarlands = lifetime().make_state<bool>(false);
 	ZenTicks() | rpl::filter([=] {
-		return _controller->widget()->isActive();
+		return paintsChatBackground() && _controller->widget()->isActive();
 	}) | rpl::on_next([=] {
 		const auto water = ZenWaterAnimated();
 		if (SnowAnimated()
@@ -339,7 +340,8 @@ AbstractSectionWidget::AbstractSectionWidget(
 		if (water) {
 			region += Zengram::Water::HorizonRect(fill);
 		}
-		if (GarlandsAnimated()) {
+		*skipGarlands = !*skipGarlands; // Lights change slowly.
+		if (GarlandsAnimated() && !*skipGarlands) {
 			region += Zengram::Water::GarlandsRegion(fill, st::topBarHeight);
 		}
 		if (!region.isEmpty()) {
@@ -519,6 +521,9 @@ void SectionWidget::PaintBackground(
 		clip,
 		controller->isGifPausedAtLeastFor(GifPauseReason::Any));
 
+	if (clip.isEmpty()) {
+		return;
+	}
 	auto p = QPainter(widget);
 	p.setClipRect(clip);
 	p.translate(0, controller->content()->backgroundFromY());

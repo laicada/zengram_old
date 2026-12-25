@@ -39,6 +39,7 @@ constexpr auto kSnowAreaPerFlake = 11000.;
 constexpr auto kSnowMaxFlakes = 100;
 constexpr auto kSnowDuration = 10.;
 constexpr auto kSnowAppear = 0.02;
+constexpr auto kSnowMaxRadius = 8.;
 
 constexpr auto kRingRadius = 230.;
 constexpr auto kRingSquash = 0.42;
@@ -48,6 +49,10 @@ constexpr auto kRingAppear = 0.08;
 constexpr auto kSecondRingDelay = 0.09;
 constexpr auto kSecondRingOpacity = 0.6;
 constexpr auto kRingBubbleInset = 60.;
+
+[[nodiscard]] bool Clipped(const QPainter &p, const QRectF &rect) {
+	return p.hasClipping() && !p.clipBoundingRect().intersects(rect);
+}
 
 [[nodiscard]] QColor WithOpacity(QColor color, float64 opacity) {
 	color.setAlphaF(std::clamp(color.alphaF() * opacity, 0., 1.));
@@ -168,12 +173,21 @@ void PaintGarlandString(
 		scale,
 		Qt::SolidLine,
 		Qt::FlatCap));
+	const auto clipped = p.hasClipping();
+	const auto glow = kLightGlowRadius * scale;
+	const auto clip = p.clipBoundingRect().marginsAdded(
+		{ glow, glow, glow, glow });
 	for (auto i = 1; i < int(points.size()); ++i) {
-		p.drawLine(points[i - 1], points[i]);
+		const auto line = QRectF(
+			points[i - 1],
+			points[i]).normalized().marginsAdded({ 1., 1., 1., 1. });
+		if (!clipped || clip.intersects(line)) {
+			p.drawLine(points[i - 1], points[i]);
+		}
 	}
 
 	const auto step = kLightStep * scale;
-	const auto shift = QPointF(1., 1.) * kLightGlowRadius * scale;
+	const auto shift = QPointF(glow, glow);
 	auto left = step / 2.;
 
 	// Bulbs are painted in real pixels, scaling images costs more.
@@ -184,6 +198,10 @@ void PaintGarlandString(
 		const auto length = std::hypot(delta.x(), delta.y());
 		for (; left < length; left += step) {
 			const auto center = points[i - 1] + delta * (left / length);
+			if (clipped && !clip.contains(center)) {
+				++index;
+				continue;
+			}
 			const auto phase = Random(index, 1) * 2. * M_PI;
 			const auto speed = 0.6 + 0.6 * Random(index, 2);
 			const auto light = brightness
@@ -374,7 +392,9 @@ void PaintGarlands(
 	const auto scale = style::ConvertFloatScale(1.);
 	const auto width = float64(fill.width());
 	const auto height = float64(fill.height());
-	if (width < 1. || height <= top) {
+	if (width < 1.
+		|| height <= top
+		|| Clipped(p, { 0., float64(top), width, height - top })) {
 		return;
 	}
 	auto index = 0;
@@ -471,6 +491,10 @@ void PaintSnow(QPainter &p, QSize fill, QColor color, float64 seconds) {
 		kSnowMaxFlakes);
 	const auto ratio = p.device()->devicePixelRatio();
 	const auto &sprites = SnowSprites(ratio, color);
+	const auto clipped = p.hasClipping();
+	const auto margin = kSnowMaxRadius * scale;
+	const auto clip = p.clipBoundingRect().marginsAdded(
+		{ margin, margin, margin, margin });
 
 	p.save();
 	p.scale(1. / ratio, 1. / ratio);
@@ -488,6 +512,9 @@ void PaintSnow(QPainter &p, QSize fill, QColor color, float64 seconds) {
 		const auto x = random(5) * width + std::cos(angle) * distance;
 		const auto y = (random(6) * 1.1 - 0.1) * height
 			+ std::sin(angle) * distance;
+		if (clipped && !clip.contains(QPointF(x, y))) {
+			continue;
+		}
 		const auto &sprite = (random(7) < 0.5)
 			? sprites.front()
 			: sprites[1 + int(random(8) * (sprites.size() - 1))];
