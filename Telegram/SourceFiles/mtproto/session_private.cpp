@@ -1190,7 +1190,7 @@ void SessionPrivate::connectToServer(bool afterConfig) {
 			&& _currentDcType != DcType::Cdn
 			&& (WebSocketBypassPreferred()
 				|| _retryTimeout > 1
-				|| _waitForConnected > kMinConnectedTimeout)) {
+				|| _connectFailed)) {
 			for (const auto &route : WebSocketRoutes(getProtocolDcId())) {
 				appendWebSocketTestConnection(route);
 			}
@@ -1397,6 +1397,7 @@ void SessionPrivate::waitReceivedFailed() {
 
 void SessionPrivate::waitConnectedFailed() {
 	DEBUG_LOG(("MTP Info: can't connect in %1ms").arg(_waitForConnected));
+	_connectFailed = true;
 	auto maxTimeout = kMaxConnectedTimeout;
 	for (const auto &connection : _testConnections) {
 		accumulate_max(maxTimeout, connection.data->fullConnectTimeout());
@@ -2691,6 +2692,7 @@ void SessionPrivate::useTestConnection(
 	lock.unlock();
 	_testConnections.clear();
 	SetWebSocketBypassPreferred(_connection->tag() == u"WebSocket"_q);
+	_connectFailed = false;
 
 	if (_keyId) {
 		authKeyChecked();

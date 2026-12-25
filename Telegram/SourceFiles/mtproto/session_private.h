@@ -231,6 +231,7 @@ private:
 	crl::time _waitForReceived = 0;
 	crl::time _allowFastCheckAt = 0;
 	crl::time _waitForConnected = 0;
+	bool _connectFailed = false;
 	crl::time _firstSentAt = -1;
 
 	mtpPingId _pingId = 0;

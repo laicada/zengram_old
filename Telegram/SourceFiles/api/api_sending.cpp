@@ -752,6 +752,7 @@ void ForwardSavedMusic(
 		Fn<void(bool)> done) {
 	Expects(item->isSavedMusicItem());
 
+	Zengram::ApplyGhostSchedule(action.options, action.history->peer, false);
 	const auto music = MusicSelectionItem{
 		.document = item->media()->document(),
 		.origin = item->fullId(),
