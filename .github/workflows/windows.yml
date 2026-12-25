@@ -146,7 +146,9 @@ jobs:
 
       - name: Libraries.
         id: libs
-        timeout-minutes: 290
+        # A cold run fills the disk after about three hours and then cannot
+        # save its cache; stopping earlier keeps each run's work.
+        timeout-minutes: 160
         continue-on-error: true
         shell: pwsh
         run: |
