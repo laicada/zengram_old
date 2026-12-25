@@ -6,15 +6,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "zengram/zengram_hidden_chats.h"
 
+#include "apiwrap.h"
 #include "boxes/peer_list_box.h"
 #include "boxes/peer_list_controllers.h"
 #include "data/data_changes.h"
 #include "data/data_channel.h"
+#include "data/data_folder.h"
 #include "data/data_peer.h"
 #include "data/data_session.h"
+#include "data/data_user.h"
 #include "history/history.h"
 #include "history/history_item.h"
-#include "history/history_unread_things.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "ui/basic_click_handlers.h"
@@ -36,7 +38,6 @@ constexpr auto kUndoDuration = crl::time(5000);
 // What was in the chat when it was hidden.
 struct HiddenState {
 	MsgId lastId = 0;
-	int mentions = 0;
 	QString name; // To show in settings before the chat is loaded.
 };
 
@@ -50,8 +51,7 @@ struct HiddenState {
 	const auto text = Text(session, kHiddenChatsState, StateKey(peer));
 	return {
 		.lastId = MsgId(text.section(' ', 0, 0).toLongLong()),
-		.mentions = text.section(' ', 1, 1).toInt(),
-		.name = text.section(' ', 2),
+		.name = text.section(' ', 1),
 	};
 }
 
@@ -65,8 +65,6 @@ void WriteState(
 		StateKey(peer),
 		QString::number(state.lastId.bare)
 			+ ' '
-			+ QString::number(state.mentions)
-			+ ' '
 			+ state.name);
 }
 
@@ -79,6 +77,12 @@ void Return(not_null<Main::Session*> session, PeerId peer) {
 	Forget(session, peer);
 	if (const auto history = session->data().historyLoaded(peer)) {
 		history->updateChatListSortPosition();
+		const auto folder = history->folder();
+		if (folder && history->inChatList()) {
+			// The first chat brings the archive row back, the rest
+			// refresh the names in it.
+			folder->registerOne(history);
+		}
 	}
 }
 
@@ -87,11 +91,13 @@ void Hide(not_null<History*> history) {
 	const auto last = history->lastServerMessage();
 	WriteState(session, history->peer->id, {
 		.lastId = last ? last->id : MsgId(),
-		.mentions = history->unreadMentions().count(0),
 		.name = history->peer->name(),
 	});
 	SetPeerInList(session, kHiddenChats, history->peer->id, true);
 	history->updateChatListExistence();
+	if (const auto folder = history->folder()) {
+		folder->unregisterOne(history);
+	}
 }
 
 // In groups and channels someone writes all the time.
@@ -103,6 +109,114 @@ void Hide(not_null<History*> history) {
 	return ReturnsWithAnyMessage(item->history()->peer)
 		|| item->out()
 		|| item->mentionsMe();
+}
+
+// The last message of a group says nothing about own messages and mentions
+// that came before it while Zengram was closed, so they are searched for,
+// one group at a time.
+struct GroupChecks {
+	std::vector<PeerId> queue;
+	PeerId active = 0;
+};
+
+[[nodiscard]] base::flat_map<
+		not_null<Main::Session*>,
+		GroupChecks> &AllGroupChecks() {
+	static auto result = base::flat_map<
+		not_null<Main::Session*>,
+		GroupChecks>();
+	return result;
+}
+
+void SearchNewer(
+		not_null<History*> history,
+		MsgId after,
+		bool own,
+		Fn<void(std::optional<bool> found)> done) {
+	using Flag = MTPmessages_Search::Flag;
+	const auto session = &history->session();
+	session->api().request(MTPmessages_Search(
+		MTP_flags(own ? Flag::f_from_id : Flag()),
+		history->peer->input(),
+		MTP_string(),
+		(own ? session->user()->input() : MTP_inputPeerEmpty()),
+		MTPInputPeer(), // saved_peer_id
+		MTPVector<MTPReaction>(), // saved_reaction
+		MTPint(), // top_msg_id
+		(own
+			? MTP_inputMessagesFilterEmpty()
+			: MTP_inputMessagesFilterMyMentions()),
+		MTP_int(0), // min_date
+		MTP_int(0), // max_date
+		MTP_int(0), // offset_id
+		MTP_int(0), // add_offset
+		MTP_int(1), // limit
+		MTP_int(0), // max_id
+		MTP_int(after), // min_id
+		MTP_long(0) // hash
+	)).done([=](const MTPmessages_Messages &result) {
+		done(result.match([](const MTPDmessages_messagesNotModified &) {
+			return false;
+		}, [&](const auto &data) {
+			return ranges::any_of(data.vmessages().v, [&](
+					const MTPMessage &message) {
+				return IdFromMessage(message) > after;
+			});
+		}));
+	}).fail([=] {
+		done(std::nullopt);
+	}).send();
+}
+
+void CheckNextGroup(not_null<Main::Session*> session) {
+	auto &checks = AllGroupChecks()[session];
+	if (checks.active || checks.queue.empty()) {
+		return;
+	}
+	const auto id = checks.queue.front();
+	checks.queue.erase(begin(checks.queue));
+	const auto history = session->data().historyLoaded(id);
+	const auto last = history ? history->lastServerMessage() : nullptr;
+	if (!last || !IsHiddenChat(history->peer)) {
+		CheckNextGroup(session);
+		return;
+	}
+	checks.active = id;
+	const auto till = last->id;
+	const auto after = ReadState(session, id).lastId;
+	const auto finish = [=](std::optional<bool> found) {
+		if (PeerInList(session, kHiddenChats, id)) {
+			if (found.value_or(false)) {
+				Return(session, id);
+			} else if (found) {
+				// Everything up to here is checked.
+				auto state = ReadState(session, id);
+				if (state.lastId < till) {
+					state.lastId = till;
+					WriteState(session, id, state);
+				}
+			}
+		}
+		AllGroupChecks()[session].active = 0;
+		CheckNextGroup(session);
+	};
+	SearchNewer(history, after, true, [=](std::optional<bool> found) {
+		if (!found || *found) {
+			finish(found);
+		} else {
+			SearchNewer(history, after, false, finish);
+		}
+	});
+}
+
+void CheckGroup(not_null<History*> history) {
+	const auto session = &history->session();
+	const auto id = history->peer->id;
+	auto &checks = AllGroupChecks()[session];
+	if (checks.active != id && !ranges::contains(checks.queue, id)) {
+		checks.queue.push_back(id);
+		CheckNextGroup(session);
+	}
 }
 
 void ShowHiddenToast(
@@ -223,6 +337,8 @@ private:
 			row->setActionLink(Tr("Return", "Вернуть"));
 			row->setCustomStatus(ReturnsWithAnyMessage(peer)
 				? Tr("until a new message", "до нового сообщения")
+				: !peer->isLoaded()
+				? Tr("not loaded yet", "ещё не загружен")
 				: peer->isBroadcast()
 				? Tr("until you return it", "пока не вернёте")
 				: Tr(
@@ -266,6 +382,10 @@ std::vector<not_null<History*>> FindHiddenChats(
 }
 
 void StartHiddenChats(not_null<Main::Session*> session) {
+	session->lifetime().add([=] {
+		AllGroupChecks().remove(session);
+	});
+
 	session->data().newItemAdded(
 	) | rpl::filter([=](not_null<HistoryItem*> item) {
 		return IsHiddenChat(item->history()->peer) && ReturnsWith(item);
@@ -286,22 +406,6 @@ void StartHiddenChats(not_null<Main::Session*> session) {
 		if (state.lastId < change.newId.msg) {
 			state.lastId = change.newId.msg;
 			WriteState(session, peer, state);
-		}
-	}, session->lifetime());
-
-	// Old mentions were read: the next one should be noticed.
-	session->changes().historyUpdates(
-		Data::HistoryUpdate::Flag::UnreadMentions
-	) | rpl::on_next([=](const Data::HistoryUpdate &update) {
-		const auto history = update.history;
-		if (!IsHiddenChat(history->peer)) {
-			return;
-		}
-		auto state = ReadState(session, history->peer->id);
-		const auto now = history->unreadMentions().count(0);
-		if (now < state.mentions) {
-			state.mentions = now;
-			WriteState(session, history->peer->id, state);
 		}
 	}, session->lifetime());
 
@@ -329,14 +433,19 @@ void CheckHiddenChat(not_null<History*> history) {
 		return;
 	}
 	const auto session = &history->session();
-	auto state = ReadState(session, peer->id);
 	const auto last = history->lastServerMessage();
-	const auto mentions = history->unreadMentions().count(0);
-	if ((last && last->id > state.lastId && ReturnsWith(last))
-		|| (!peer->isUser() && mentions > state.mentions)) {
+	auto state = ReadState(session, peer->id);
+	if (!last || last->id <= state.lastId) {
+		return;
+	} else if (ReturnsWith(last)) {
 		Return(session, peer->id);
-	} else if (mentions < state.mentions) {
-		state.mentions = mentions;
+	} else if (peer->isBroadcast()) {
+		return;
+	} else if (state.lastId) {
+		CheckGroup(history);
+	} else {
+		// The last message was unknown when the chat was hidden.
+		state.lastId = last->id;
 		WriteState(session, peer->id, state);
 	}
 }
