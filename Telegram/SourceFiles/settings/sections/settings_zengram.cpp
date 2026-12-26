@@ -486,10 +486,16 @@ void BuildMessagesCategory(SectionBuilder &builder) {
 		Option::LocalTranscribe,
 		Tr("Transcribe voice messages on this computer", "Расшифровка голосовых на компьютере"),
 		{ u"voice"_q, u"transcribe"_q, u"speech"_q });
+	AddToggle(
+		builder,
+		"voice_parts",
+		Option::VoiceParts,
+		Tr("Reply to a part of a voice message", "Ответ на кусок голосового"),
+		{ u"voice"_q, u"part"_q, u"reply"_q, u"timecode"_q });
 	AddDivider(
 		builder,
-		"Translation: right-click the message field. Speech model: Settings > Calls > Transcription.",
-		"Перевод: правой кнопкой в поле ввода. Модель речи: Настройки > Звонки > Расшифровка.");
+		"Translation: right-click the message field. Reply to a part: right-click the voice message. Speech model: Settings > Calls > Transcription.",
+		"Перевод: правой кнопкой в поле ввода. Кусок: правой кнопкой по голосовому. Модель речи: Настройки > Звонки > Расшифровка.");
 }
 
 // --- Notifications ---
@@ -1016,21 +1022,6 @@ void BuildExperimentalCategory(SectionBuilder &builder) {
 		builder,
 		"Works together with \"Don't read messages\". Others see your chats as read after a random time, and not at night. If you answer, a few seconds before the answer. The pace for one person is in the menu of the chat.",
 		"Работает вместе с «Не читать сообщения». Галочки появляются через случайное время, но не ночью. Если вы отвечаете, то за пару секунд до ответа. Темп для одного человека: в меню чата.");
-	AddTitle(
-		builder,
-		"voice_parts_title",
-		Tr("Voice messages", "Голосовые"),
-		{ u"voice"_q, u"part"_q, u"timecode"_q });
-	AddToggle(
-		builder,
-		"voice_parts",
-		Option::VoiceParts,
-		Tr("Reply to a part of a voice message", "Ответ на кусок голосового"),
-		{ u"voice"_q, u"part"_q, u"reply"_q, u"timecode"_q });
-	AddDivider(
-		builder,
-		"Right-click a voice message to choose the seconds.",
-		"Правой кнопкой по голосовому: выберите нужные секунды.");
 }
 
 // --- Sections ---
