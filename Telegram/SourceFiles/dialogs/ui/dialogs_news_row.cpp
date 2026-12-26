@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/power_saving.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
@@ -278,7 +279,8 @@ NewsPreviewMedia BlocksPreview(
 	return Text::IconEmoji(&st::newsRowForwardIcon).append(
 		Text::Semibold(st::wrap_rtl(sender
 			? sender->name()
-			: forwarded->originalHiddenSenderInfo->name)));
+			: Zengram::ShownName(
+				forwarded->originalHiddenSenderInfo->name))));
 }
 
 [[nodiscard]] TextWithEntities WithForwardedFrom(

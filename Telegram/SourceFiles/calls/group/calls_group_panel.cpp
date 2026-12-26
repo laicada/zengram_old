@@ -1867,7 +1867,7 @@ void Panel::kickParticipant(not_null<PeerData*> participantPeer) {
 						: tr::lng_profile_sure_kick)(
 							tr::now,
 							lt_user,
-							participantPeer->asUser()->firstName)),
+							participantPeer->shortName())),
 				st::groupCallBoxLabel),
 			style::margins(
 				st::boxRowPadding.left(),

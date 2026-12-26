@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/chat/chat_style.h"
 #include "ui/text/text_utilities.h"
 #include "ui/painter.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
@@ -36,7 +37,7 @@ void RefreshEphemeralPlate(
 		return;
 	}
 	if (const auto receiver = badge->receiver) {
-		const auto username = receiver->username();
+		const auto username = Zengram::ShownUsername(receiver);
 		text.setMarkedText(
 			st::historyEphemeralPlateStyle,
 			tr::lng_ephemeral_visible_to(

@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_login_code.h"
+#include "zengram/zengram_names.h"
 
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
@@ -145,6 +146,9 @@ constexpr auto kImpreciseMonths = 6;
 }
 
 [[nodiscard]] QString PeerFileName(not_null<PeerData*> peer) {
+	if (NameHidden(peer)) {
+		return QString(); // The file name is seen when it is being saved.
+	}
 	const auto name = peer->isSelf()
 		? tr::lng_saved_messages(tr::now)
 		: peer->name();

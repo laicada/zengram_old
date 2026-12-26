@@ -258,6 +258,9 @@ public:
 		crl::time now) const;
 
 	void invalidateTopic();
+	void invalidateName() {
+		_name = Ui::Text::String();
+	}
 
 private:
 	friend class Ui::RowPainter;

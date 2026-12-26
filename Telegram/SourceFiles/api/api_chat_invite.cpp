@@ -612,9 +612,7 @@ void ConfirmInviteBox(
 				st::confirmInviteUserName);
 			name->resizeToWidth(
 				st::confirmInviteUserPhotoSize + padding);
-			name->setText(participant.user->firstName.isEmpty()
-				? participant.user->name()
-				: participant.user->firstName);
+			name->setText(participant.user->shortName());
 			name->moveToLeft(
 				baseLeft + i * userWidth + (padding / 2),
 				st::confirmInviteUserNameTop - st::confirmInviteUserPhotoTop);

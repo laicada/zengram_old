@@ -664,7 +664,7 @@ void TopBar::setInfoLabels() {
 	if (const auto call = _call.get()) {
 		const auto user = call->user();
 		const auto fullName = user->name();
-		const auto shortName = user->firstName;
+		const auto shortName = user->shortName();
 		_fullInfoLabel->setText(fullName);
 		_shortInfoLabel->setText(shortName);
 	} else if (const auto group = _groupCall.get()) {

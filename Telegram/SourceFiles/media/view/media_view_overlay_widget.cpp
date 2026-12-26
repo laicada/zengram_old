@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_peer_menu.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_calls.h"
 #include "styles/style_chat.h"
@@ -4480,7 +4481,7 @@ void OverlayWidget::refreshFromLabel() {
 	if (_message) {
 		_from = _message->originalSender();
 		if (const auto info = _message->originalHiddenSenderInfo()) {
-			_fromName = info->name;
+			_fromName = Zengram::ShownName(info->name);
 		} else {
 			Assert(_from != nullptr);
 			const auto from = _from->migrateTo()
@@ -4533,7 +4534,10 @@ void OverlayWidget::refreshCaption() {
 					return TextWithEntities();
 				}
 			}
-			return _message->translatedText();
+			return Zengram::WithShownMentions(
+				&_message->history()->session(),
+				_message->translatedText(),
+				_message->isPost());
 		}
 		return TextWithEntities();
 	}();

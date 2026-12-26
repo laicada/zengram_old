@@ -542,7 +542,7 @@ void PaintRow(
 			context.width,
 			context.st->photoSize);
 	} else if (!from && hiddenSenderInfo) {
-		hiddenSenderInfo->emptyUserpic.paintCircle(
+		hiddenSenderInfo->emptyUserpic().paintCircle(
 			p,
 			context.st->padding.left(),
 			context.st->padding.top(),

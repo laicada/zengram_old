@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_dialogs.h"
@@ -2269,7 +2270,7 @@ void PeerListContent::paintRowContent(
 		&& peer->username().startsWith(
 			_mentionHighlight,
 			Qt::CaseInsensitive)) {
-		const auto username = peer->username();
+		const auto username = Zengram::ShownUsername(peer);
 		const auto availableWidth = statusw;
 		auto highlightedPart = '@' + username.mid(0, _mentionHighlight.size());
 		auto grayedPart = username.mid(_mentionHighlight.size());

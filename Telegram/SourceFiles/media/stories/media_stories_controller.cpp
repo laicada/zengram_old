@@ -57,6 +57,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/round_rect.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat_helpers.h" // defaultReportBox
 #include "styles/style_media_view.h"
@@ -619,7 +620,13 @@ Data::FileOrigin Controller::fileOrigin() const {
 }
 
 TextWithEntities Controller::captionText() const {
-	return _captionText;
+	const auto peer = shownPeer();
+	return peer
+		? Zengram::WithShownMentions(
+			&peer->session(),
+			_captionText,
+			peer->isBroadcast())
+		: _captionText;
 }
 
 bool Controller::skipCaption() const {

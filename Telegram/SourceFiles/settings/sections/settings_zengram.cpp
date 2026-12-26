@@ -315,11 +315,13 @@ void BuildStreamer(SectionBuilder &builder) {
 		"streamer_mode",
 		Option::StreamerMode,
 		Tr("Streamer mode", "Режим стримера"),
-		{ u"streamer"_q, u"stream"_q, u"phone"_q });
+		{ u"streamer"_q, u"stream"_q, u"phone"_q, u"name"_q, u"runes"_q });
 	AddDivider(
 		builder,
-		"Hides message text, phone numbers and balances from the screen.",
-		"Прячет с экрана тексты сообщений, номера и балансы.");
+		"Hides chat previews, phone numbers and balances from the screen. "
+		"Names of people turn into runes.",
+		"Прячет с экрана тексты в списке чатов, номера и балансы. "
+		"Имена людей превращаются в руны.");
 }
 
 void BuildMetadata(SectionBuilder &builder) {

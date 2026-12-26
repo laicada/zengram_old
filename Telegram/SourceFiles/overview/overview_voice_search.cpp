@@ -63,9 +63,7 @@ struct VoiceSearchSource {
 	if (const auto user = source.sender
 		? source.sender->asUser()
 		: nullptr) {
-		const auto name = user->firstName.isEmpty()
-			? user->name()
-			: user->firstName;
+		const auto name = user->shortName();
 		auto result = TextWithEntities{ st::wrap_rtl(name) };
 		result.append(st::rtl() ? u" ← "_q : u" → "_q).append(
 			std::move(title));

@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_account.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_menu_icons.h"
 
@@ -91,7 +92,7 @@ void Hide(not_null<History*> history) {
 	const auto last = history->lastServerMessage();
 	WriteState(session, history->peer->id, {
 		.lastId = last ? last->id : MsgId(),
-		.name = history->peer->name(),
+		.name = history->peer->realName(),
 	});
 	SetPeerInList(session, kHiddenChats, history->peer->id, true);
 	history->updateChatListExistence();
@@ -264,7 +265,7 @@ public:
 
 	QString generateName() override {
 		const auto name = PeerListRowWithLink::generateName();
-		return name.isEmpty() ? _savedName : name;
+		return name.isEmpty() ? ShownName(_savedName) : name;
 	}
 
 private:

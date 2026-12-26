@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/power_saving.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
@@ -450,7 +451,10 @@ void Reply::update(
 		: (message && (restricted || quote.empty() || !fields.manualQuote))
 		? message->inReplyText()
 		: !quote.empty()
-		? quote
+		? Zengram::WithShownMentions(
+			&view->history()->session(),
+			quote,
+			false)
 		: story
 		? Ui::Text::Colorized(
 			Ui::Text::IconEmoji(&st::historyReplyStoryIcon)
@@ -590,14 +594,15 @@ QString Reply::senderName(
 	if (const auto peer = sender(view, data)) {
 		return senderName(peer, shorten);
 	} else if (!data->resolvedMessage) {
-		return data->fields().externalSenderName;
+		return Zengram::ShownName(data->fields().externalSenderName);
 	} else if (view->data()->Has<HistoryMessageForwarded>()) {
 		// Forward of a reply. Show reply-to original sender.
 		const auto forwarded
 			= data->resolvedMessage->Get<HistoryMessageForwarded>();
 		if (forwarded) {
 			Assert(forwarded->originalHiddenSenderInfo != nullptr);
-			return forwarded->originalHiddenSenderInfo->name;
+			return Zengram::ShownName(
+				forwarded->originalHiddenSenderInfo->name);
 		}
 	}
 	return QString();
@@ -607,7 +612,7 @@ QString Reply::senderName(
 		not_null<PeerData*> peer,
 		bool shorten) const {
 	const auto user = shorten ? peer->asUser() : nullptr;
-	return user ? user->firstName : peer->name();
+	return user ? user->shortName() : peer->name();
 }
 
 bool Reply::isNameUpdated(
@@ -682,7 +687,8 @@ void Reply::updateName(
 			st::historyReplyForward
 		).append(forwarded->originalSender
 			? forwarded->originalSender->name()
-			: forwarded->originalHiddenSenderInfo->name);
+			: Zengram::ShownName(
+				forwarded->originalHiddenSenderInfo->name));
 	}
 	if (!viaBotUsername.isEmpty()) {
 		nameFull.append(u" @"_q).append(viaBotUsername);

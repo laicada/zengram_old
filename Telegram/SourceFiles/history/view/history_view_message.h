@@ -338,6 +338,8 @@ private:
 	void initLogEntryOriginal();
 	void initPsa();
 	void fromNameUpdated(int width) const;
+	[[nodiscard]] TextForMimeData realTextForMimeData(
+		TextSelection selection) const;
 
 	[[nodiscard]] TextSelection skipTextSelection(
 		TextSelection selection) const;

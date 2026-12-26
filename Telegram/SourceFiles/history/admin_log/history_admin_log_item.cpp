@@ -595,7 +595,8 @@ auto GenerateParticipantString(
 		PeerId participantId) {
 	// User name in "User name (@username)" format with entities.
 	const auto peer = session->data().peer(participantId);
-	auto name = TextWithEntities { peer->name()};
+	// The names are hidden in streamer mode when the text is shown.
+	auto name = TextWithEntities { peer->realName() };
 	if (const auto user = peer->asUser()) {
 		const auto data = TextUtilities::MentionNameDataFromFields({
 			.selfId = session->userId().bare,

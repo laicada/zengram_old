@@ -138,6 +138,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/themes/window_theme.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
 
 #include <QtCore/QLocale>
 #include <QtCore/QUrl>
@@ -5582,11 +5583,11 @@ SendRecipientCard::SendRecipientCard(
 	}, lifetime());
 
 	if (user) {
-		Info::Profile::UsernameValue(user) | rpl::on_next([this](
+		Info::Profile::UsernameValue(user) | rpl::on_next([this, user](
 				const TextWithEntities &username) {
 			_username.setText(
 				_usernameStyle,
-				username.text,
+				Zengram::ShownMention(user, username.text),
 				Ui::NameTextOptions());
 			update();
 		}, lifetime());
@@ -10657,7 +10658,7 @@ void ShowSendRecipientWallet(
 		Fn<void()> profile) {
 	const auto shown = user->username().isEmpty()
 		? user->name()
-		: ('@' + user->username());
+		: ('@' + Zengram::ShownUsername(user));
 	show->show(Box([=](not_null<Ui::GenericBox*> box) {
 		const auto &padding = st::boxPadding;
 		box->setTitle(tr::lng_wallet_send_user_wallet_title(

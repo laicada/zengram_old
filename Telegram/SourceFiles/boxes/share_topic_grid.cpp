@@ -188,7 +188,7 @@ void ShareTopicGrid::refresh() {
 		for (const auto &row : _monoforum->chatsList()->indexed()->all()) {
 			if (const auto sub = row->sublist(); sub
 				&& _allowed(sub)
-				&& matches(sub->sublistPeer()->name())) {
+				&& matches(sub->sublistPeer()->realName())) {
 				_rows.push_back(sub);
 			}
 		}

@@ -30,6 +30,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/power_saving.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -107,7 +109,7 @@ void ForwardPanel::checkTexts() {
 			if (const auto from = item->originalSender()) {
 				version += from->nameVersion();
 			} else if (item->originalHiddenSenderInfo()) {
-				++version;
+				version += Zengram::Streaming() ? 2 : 1;
 			} else {
 				Unexpected("Corrupt forwarded information in message.");
 			}
@@ -150,8 +152,11 @@ void ForwardPanel::updateTexts() {
 			} else if (const auto info = item->originalHiddenSenderInfo()) {
 				if (!insertedNames.contains(info->name)) {
 					insertedNames.emplace(info->name);
-					names.push_back(info->firstName);
-					fullname = info->name;
+					const auto shown = Zengram::ShownName(info->name);
+					names.push_back(Zengram::Streaming()
+						? shown
+						: info->firstName);
+					fullname = shown;
 				}
 			} else {
 				Unexpected("Corrupt forwarded information in message.");

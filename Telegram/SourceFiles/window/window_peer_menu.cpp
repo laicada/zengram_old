@@ -4509,7 +4509,7 @@ void FillSenderUserpicMenu(
 				fieldForMention->insertTag('@' + username);
 			} else {
 				fieldForMention->insertTag(
-					peer->shortName(),
+					peer->realShortName(), // It is sent to others.
 					PrepareMentionTag(peer->asUser()));
 			}
 		}), &st::menuIconUsername);

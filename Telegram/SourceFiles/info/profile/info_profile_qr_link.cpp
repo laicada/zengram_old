@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "mtproto/sender.h"
+#include "zengram/zengram_names.h"
 
 #include <QtCore/QDateTime>
 
@@ -144,7 +145,7 @@ void OwnQrLinkState::refresh() {
 		publish({
 			.kind = OwnQrLinkKind::Username,
 			.link = _session->createInternalLinkFull(_username.mid(1)),
-			.label = _username.toUpper(),
+			.label = Zengram::ShownMention(_self, _username).toUpper(),
 		});
 	} else if (_phonePrivacy
 		&& _addedPrivacy

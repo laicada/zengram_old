@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_search.h"
+#include "zengram/zengram_settings.h"
+#include "zengram/zengram_names.h"
 
 #include "api/api_chat_filters.h"
 #include "api/api_feed_events.h"
@@ -599,6 +601,23 @@ InnerWidget::InnerWidget(
 			this->update();
 			_updated.fire({});
 		}
+	}, lifetime());
+
+	// Zengram: names turn into runes in streamer mode and back.
+	Zengram::EnabledValue(
+		Zengram::Option::StreamerMode
+	) | rpl::skip(1) | rpl::on_next([=] {
+		_cachedRows.clear();
+		for (const auto &result : _peerSearchResults) {
+			result->name = Ui::Text::String();
+		}
+		for (const auto &row : _previewResults) {
+			row->invalidateName();
+		}
+		for (const auto &row : _searchResults) {
+			row->invalidateName();
+		}
+		update();
 	}, lifetime());
 
 	using UpdateFlag = Data::PeerUpdate::Flag;
@@ -2245,7 +2264,7 @@ void InnerWidget::paintPeerSearchResult(
 
 	QRect tr(context.st->textLeft, context.st->textTop, namewidth, st::dialogsTextFont->height);
 	p.setFont(st::dialogsTextFont);
-	QString username = peer->username();
+	QString username = Zengram::ShownUsername(peer);
 	if (!context.active && username.startsWith(_peerSearchQuery, Qt::CaseInsensitive)) {
 		auto first = '@' + username.mid(0, _peerSearchQuery.size());
 		auto second = username.mid(_peerSearchQuery.size());

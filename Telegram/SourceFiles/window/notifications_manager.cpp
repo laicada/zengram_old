@@ -50,6 +50,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_names.h"
 
 #include <QtGui/QWindow>
 #include <QtGui/QGuiApplication>
@@ -1409,9 +1410,9 @@ TextWithEntities Manager::ComposeReactionNotification(
 		}
 		return simple(tr::lng_reaction_document);
 	} else if (const auto contact = media->sharedContact()) {
-		const auto name = langFullName(
+		const auto name = Zengram::ShownName(langFullName(
 			contact->firstName,
-			contact->lastName);
+			contact->lastName));
 		return tr::lng_reaction_contact(
 			tr::now,
 			lt_reaction,
@@ -1507,7 +1508,7 @@ TextWithEntities Manager::addTargetAccountName(
 	return title.append(accountNameSeparator()).append(
 		(session->user()->username().isEmpty()
 			? session->user()->name()
-			: session->user()->username()));
+			: Zengram::ShownUsername(session->user())));
 }
 
 QString Manager::addTargetAccountName(

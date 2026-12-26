@@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/notifications_manager.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_peers.h"
+#include "zengram/zengram_names.h"
 
 #include <QtGui/QPainter>
 
@@ -1185,14 +1186,14 @@ void PeerData::fillNames() {
 		}
 	};
 
-	appendToIndex(name());
+	appendToIndex(realName());
 	const auto appendTranslit = !toIndexList.isEmpty()
 		&& cRussianLetters().match(toIndexList.front()).hasMatch();
 	if (appendTranslit) {
 		appendToIndex(translitRusEng(toIndexList.front()));
 	}
 	if (const auto user = asUser()) {
-		if (user->nameOrPhone != name()) {
+		if (user->nameOrPhone != realName()) {
 			appendToIndex(user->nameOrPhone);
 		}
 		appendToIndex(user->username());
@@ -1415,6 +1416,8 @@ ChannelData *PeerData::broadcastMonoforum() const {
 const QString &PeerData::topBarNameText() const {
 	if (const auto to = migrateTo()) {
 		return to->topBarNameText();
+	} else if (!_name.isEmpty() && Zengram::NameHidden(this)) {
+		return Zengram::RuneName(this);
 	} else if (const auto user = asUser()) {
 		if (!user->nameOrPhone.isEmpty()) {
 			return user->nameOrPhone;
@@ -1427,22 +1430,46 @@ int PeerData::nameVersion() const {
 	return _nameVersion;
 }
 
+void PeerData::shownNameChanged() {
+	++_nameVersion;
+	invalidateEmptyUserpic();
+	if (isSelf()) {
+		session().changes().nameUpdated(this, _nameFirstLetters);
+	}
+	session().changes().peerUpdated(
+		this,
+		UpdateFlag::Name | UpdateFlag::Username | UpdateFlag::Usernames);
+}
+
 const QString &PeerData::name() const {
+	return (!_name.isEmpty() && Zengram::NameHidden(this))
+		? Zengram::RuneName(this)
+		: realName();
+}
+
+const QString &PeerData::realName() const {
 	if (const auto to = migrateTo()) {
-		return to->name();
+		return to->realName();
 	} else if (const auto broadcast = monoforumBroadcast()) {
-		return broadcast->name();
+		return broadcast->realName();
 	}
 	return _name;
 }
 
 const QString &PeerData::shortName() const {
+	const auto &real = realShortName();
+	return (!real.isEmpty() && Zengram::NameHidden(this))
+		? Zengram::RuneShortName(this)
+		: real;
+}
+
+const QString &PeerData::realShortName() const {
 	if (const auto user = asUser()) {
 		return user->firstName.isEmpty() ? user->lastName : user->firstName;
 	} else if (const auto to = migrateTo()) {
-		return to->shortName();
+		return to->realShortName();
 	} else if (const auto broadcast = monoforumBroadcast()) {
-		return broadcast->shortName();
+		return broadcast->realShortName();
 	}
 	return _name;
 }

@@ -139,6 +139,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_runes.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_calls.h"
 #include "styles/style_chat.h"
@@ -598,7 +599,10 @@ void FieldHeader::updateShownMessageText() {
 				|| quote.empty()
 				|| !_shownMessage->computeUnavailableReason().isEmpty())
 			? _shownMessage->inReplyText()
-			: quote),
+			: Zengram::WithShownMentions(
+				&_data->session(),
+				quote,
+				_shownMessage->isPost())),
 		Ui::DialogTextOptions(),
 		context);
 }

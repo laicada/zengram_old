@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/item_text_options.h"
 #include "ui/painter.h"
 #include "ui/power_saving.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -583,7 +584,10 @@ Ui::Text::String Media::createCaption(not_null<HistoryItem*> item) const {
 	});
 	result.setMarkedText(
 		st::messageTextStyle,
-		item->translatedTextWithLocalEntities(),
+		Zengram::WithShownMentions(
+			&history()->session(),
+			item->translatedTextWithLocalEntities(),
+			item->isPost()),
 		Ui::ItemTextOptions(item),
 		context);
 	InitElementTextPart(_parent, result);

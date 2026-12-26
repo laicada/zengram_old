@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_details.h"
 #include "zengram/zengram_runes.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_credits.h"
@@ -724,7 +725,9 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
 		|| !item->history()->peer->asChannel()->signatureProfiles()) {
 		if (const auto msgsigned = item->Get<HistoryMessageSigned>()) {
 			if (!msgsigned->isAnonymousRank) {
-				result.author = msgsigned->author;
+				result.author = msgsigned->viaBusinessBot
+					? msgsigned->author
+					: Zengram::ShownName(msgsigned->author);
 			}
 		}
 	}

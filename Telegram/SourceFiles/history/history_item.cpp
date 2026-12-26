@@ -92,6 +92,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_runes.h"
 #include "zengram/zengram_voice_part.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_credits.h"
@@ -5087,7 +5088,12 @@ TextWithEntities HistoryItem::notificationText(
 		if (request && !request->notificationText.empty()) {
 			return request->notificationText;
 		} else if (!emptyText()) {
-			return isService() ? _text : readableText();
+			return isService()
+				? Zengram::WithShownNames(
+					&_history->session(),
+					_text,
+					customTextLinks())
+				: readableText();
 		}
 		return TextWithEntities();
 	}();
@@ -5144,6 +5150,10 @@ ItemPreview HistoryItem::toPreview(ToPreviewOptions options) const {
 		}
 		return {};
 	}();
+	result.text = Zengram::WithShownMentions(
+		&_history->session(),
+		std::move(result.text),
+		isPost());
 	if (options.spoilerLoginCode && !out()) {
 		const auto peer = history()->peer;
 		if (peer->isNotificationsUser()) {
@@ -5176,8 +5186,10 @@ ItemPreview HistoryItem::toPreview(ToPreviewOptions options) const {
 			return sender
 				? fromSender(sender)
 				: forwarded->savedFromHiddenSenderInfo
-				? forwarded->savedFromHiddenSenderInfo->name
-				: forwarded->originalHiddenSenderInfo->name;
+				? Zengram::ShownName(
+					forwarded->savedFromHiddenSenderInfo->name)
+				: Zengram::ShownName(
+					forwarded->originalHiddenSenderInfo->name);
 		}
 		return {};
 	};
@@ -7123,7 +7135,7 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
 		const auto peer = isSelf ? history()->peer : _from;
 		const auto user = peer->asUser();
 		const auto name = (user && !user->firstName.isEmpty())
-			? user->firstName
+			? user->shortName()
 			: peer->name();
 		result.links.push_back(peer->createOpenLink());
 		result.text = (isSelf
@@ -7192,7 +7204,7 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
 		const auto peer = isSelf ? history()->peer : _from;
 		const auto user = peer->asUser();
 		const auto name = (user && !user->firstName.isEmpty())
-			? user->firstName
+			? user->shortName()
 			: peer->name();
 		auto result = PreparedServiceText{};
 		if (!isSelf) {
@@ -7850,7 +7862,7 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
 		const auto peer = isSelf ? history()->peer : _from;
 		const auto user = peer->asUser();
 		const auto name = (user && !user->firstName.isEmpty())
-			? user->firstName
+			? user->shortName()
 			: peer->name();
 		result.links.push_back(peer->createOpenLink());
 		result.text = (isSelf

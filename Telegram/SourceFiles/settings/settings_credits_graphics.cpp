@@ -98,6 +98,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 #include "wallet/wallet_move_to_gifts.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_calls.h"
@@ -1918,7 +1919,7 @@ void GenericCreditsEntryBody(
 				content,
 				tr::lng_credits_box_history_entry_gift_released(
 					lt_name,
-					rpl::single(tr::link('@' + peer->username())),
+					rpl::single(tr::link('@' + Zengram::ShownUsername(peer))),
 					tr::marked),
 				st::creditsReleasedByLabel),
 			style::al_top);

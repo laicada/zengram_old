@@ -773,8 +773,8 @@ QString NewMessagePostAuthor(const Api::SendAction &action) {
 		: (action.options.sendAs == action.history->peer)
 		? QString()
 		: action.options.sendAs
-		? action.options.sendAs->name()
-		: action.history->session().user()->name();
+		? action.options.sendAs->realName()
+		: action.history->session().user()->realName();
 }
 
 bool ShouldSendSilent(

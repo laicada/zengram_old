@@ -160,7 +160,7 @@ void SendSimpleMedia(SendAction action, MTPInputMedia inputMedia) {
 		sendFlags |= MTPmessages_SendMedia::Flag::f_send_as;
 	}
 	const auto messagePostAuthor = peer->isBroadcast()
-		? session->user()->name()
+		? session->user()->realName()
 		: QString();
 	const auto starsPaid = FillSendMediaOptionFlags(
 		action.options,

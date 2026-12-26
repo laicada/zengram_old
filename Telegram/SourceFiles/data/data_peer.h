@@ -386,6 +386,11 @@ public:
 	[[nodiscard]] const QString &shortName() const;
 	[[nodiscard]] const QString &topBarNameText() const;
 
+	// Zengram: name() and shortName() return runes in streamer mode.
+	[[nodiscard]] const QString &realName() const;
+	[[nodiscard]] const QString &realShortName() const;
+	void shownNameChanged();
+
 	[[nodiscard]] QString username() const;
 	[[nodiscard]] QString editableUsername() const;
 	[[nodiscard]] const std::vector<QString> &usernames() const;

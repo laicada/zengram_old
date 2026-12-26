@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item_helpers.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "zengram/zengram_names.h"
 
 #include <QtGui/QPainter>
 
@@ -71,9 +72,9 @@ void Dice::updateOutcomeMessage() {
 	const auto from = originalSender ? originalSender : item->from().get();
 	const auto originalPostAuthor = item->originalPostAuthor();
 	const auto fromName = !originalPostAuthor.isEmpty()
-		? originalPostAuthor
+		? Zengram::ShownName(originalPostAuthor)
 		: forwarded && forwarded->originalHiddenSenderInfo
-		? forwarded->originalHiddenSenderInfo->name
+		? Zengram::ShownName(forwarded->originalHiddenSenderInfo->name)
 		: from->name();
 	const auto out = (item->out() || from->isSelf()) && !forwarded;
 	const auto won = (_outcomeNanoTon > 0);

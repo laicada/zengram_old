@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_custom_emoji.h"
 #include "ui/text/text_options.h"
 #include "ui/power_saving.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_media_view.h"
@@ -199,13 +200,15 @@ PeerData *RepostView::fromPeer() const {
 }
 
 QString RepostView::fromName() const {
-	return _sourcePeer ? _sourcePeer->name() : _story->repostSourceName();
+	return _sourcePeer
+		? _sourcePeer->name()
+		: Zengram::ShownName(_story->repostSourceName());
 }
 
 void RepostView::recountDimensions() {
 	const auto name = _sourcePeer
 		? _sourcePeer->name()
-		: _story->repostSourceName();
+		: Zengram::ShownName(_story->repostSourceName());
 	const auto owner = &_story->owner();
 	const auto repostId = _story->repost() ? _story->repostSourceId() : 0;
 

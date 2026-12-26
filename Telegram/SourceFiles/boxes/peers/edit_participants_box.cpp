@@ -1709,7 +1709,7 @@ void ParticipantsBoxController::rebuildChatAdmins(
 		list.emplace_back(creator);
 	}
 	ranges::sort(list, [](not_null<UserData*> a, not_null<UserData*> b) {
-		return (a->name().compare(b->name(), Qt::CaseInsensitive) < 0);
+		return (a->realName().compare(b->realName(), Qt::CaseInsensitive) < 0);
 	});
 
 	const auto same = [&] {
@@ -2307,7 +2307,7 @@ void ParticipantsBoxController::kickParticipant(not_null<PeerData*> participant)
 		: tr::lng_profile_sure_kick_channel)(
 			tr::now,
 			lt_user,
-			user ? user->firstName : participant->name());
+			user ? user->shortName() : participant->name());
 	showBox(
 		Ui::MakeConfirmBox({
 			.text = text,
@@ -2332,7 +2332,7 @@ void ParticipantsBoxController::removeAdmin(not_null<UserData*> user) {
 			.text = tr::lng_profile_sure_remove_admin(
 				tr::now,
 				lt_user,
-				user->firstName),
+				user->shortName()),
 			.confirmed = crl::guard(this, [=] { removeAdminSure(user); }),
 			.confirmText = tr::lng_box_remove(),
 		}));
@@ -2705,8 +2705,8 @@ void ParticipantsBoxController::sortByRoleAndName() {
 		const auto tierB = memberRoleTier(b.peer());
 		return (tierA != tierB)
 			? (tierA < tierB)
-			: (a.peer()->name().compare(
-				b.peer()->name(),
+			: (a.peer()->realName().compare(
+				b.peer()->realName(),
 				Qt::CaseInsensitive) < 0);
 	});
 }

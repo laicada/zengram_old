@@ -65,6 +65,9 @@ on. Time spent in Zengram today is at the bottom of that section.
 - **Hide service messages in groups:** who joined, left or pinned a message.
 - **Local time of a person:** set the city in the chat menu, the time is shown
   near the name.
+- **Streamer mode:** hides chat previews, notification text, phone numbers
+  and balances. Names and usernames of people turn into runes, the same ones
+  for the same person; groups, channels and bots keep their names.
 - **Other:** hide sponsored messages in channels, keep the window on top.
 
 Deleted messages and edit history cover messages loaded while Zengram runs and

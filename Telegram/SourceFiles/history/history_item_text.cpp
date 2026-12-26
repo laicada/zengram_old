@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_options.h"
 #include "ui/text/text_utilities.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_names.h"
 
 namespace {
 
@@ -328,7 +329,7 @@ QString ReplySenderNameForSelectedCopy(
 			}
 		}
 		if (!fields.externalSenderName.isEmpty()) {
-			return fields.externalSenderName;
+			return Zengram::ShownName(fields.externalSenderName);
 		}
 	} else if (item->Has<HistoryMessageForwarded>()) {
 		const auto forwarded = message->Get<HistoryMessageForwarded>();
@@ -336,7 +337,8 @@ QString ReplySenderNameForSelectedCopy(
 			if (forwarded->originalSender) {
 				return forwarded->originalSender->name();
 			} else if (forwarded->originalHiddenSenderInfo) {
-				return forwarded->originalHiddenSenderInfo->name;
+				return Zengram::ShownName(
+					forwarded->originalHiddenSenderInfo->name);
 			}
 		}
 	}
@@ -509,7 +511,8 @@ std::optional<SelectedCopyReplyContext> ReplyContextForSelectedCopy(
 		auto name = sender
 			? sender->name()
 			: (forwarded->originalHiddenSenderInfo
-				? forwarded->originalHiddenSenderInfo->name
+				? Zengram::ShownName(
+					forwarded->originalHiddenSenderInfo->name)
 				: QString());
 		if (!name.isEmpty()) {
 			return forwarded->originalPostAuthor.isEmpty()
@@ -519,7 +522,7 @@ std::optional<SelectedCopyReplyContext> ReplyContextForSelectedCopy(
 					lt_channel,
 					name,
 					lt_user,
-					forwarded->originalPostAuthor);
+					Zengram::ShownName(forwarded->originalPostAuthor));
 		}
 	}
 	return item->author()->name();

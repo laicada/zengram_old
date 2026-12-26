@@ -1532,7 +1532,7 @@ void ChooseCommunityChatBoxController::refreshRows(bool initial) {
 		const auto bDate = b->chatListTimeId();
 		return (aDate != bDate)
 			? (aDate > bDate)
-			: (a->peer->name() < b->peer->name());
+			: (a->peer->realName() < b->peer->realName());
 	});
 	for (const auto &history : sorted) {
 		const auto id = history->peer->id.value;

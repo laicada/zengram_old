@@ -920,7 +920,7 @@ object_ptr<Ui::BoxContent> PrepareInviteBox(
 				showToast(tr::lng_group_call_invite_done_user(
 					tr::now,
 					lt_user,
-					tr::bold(result.invited.front()->firstName),
+					tr::bold(result.invited.front()->shortName()),
 					tr::marked));
 			} else if (result.invited.size() > 1) {
 				showToast(tr::lng_group_call_invite_done_many(

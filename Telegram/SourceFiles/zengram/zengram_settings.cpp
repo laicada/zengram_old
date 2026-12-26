@@ -7,7 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_settings.h"
 
 #include "zengram/zengram_updater.h"
+#include "zengram/zengram_names.h"
 
+#include "base/random.h"
 #include "base/timer.h"
 #include "core/application.h"
 #include "data/data_session.h"
@@ -98,6 +100,8 @@ constexpr auto kGhostOptions = std::array{
 constexpr auto kDefaultQuietFrom = 23 * 60;
 constexpr auto kDefaultQuietTo = 8 * 60;
 
+constexpr auto kNamesSaltSize = 16;
+
 constexpr auto kUsageTick = crl::time(60 * 1000);
 
 struct State {
@@ -111,6 +115,7 @@ struct State {
 	rpl::variable<QString> keywords;
 	QStringList keywordsList;
 	QString translateTo;
+	QByteArray namesSalt;
 };
 
 void ParseKeywords(State &state) {
@@ -165,6 +170,8 @@ void Load(State &state) {
 	state.keywords = object.value(u"keywords"_q).toString();
 	ParseKeywords(state);
 	state.translateTo = object.value(u"translate_to"_q).toString();
+	state.namesSalt = QByteArray::fromBase64(
+		object.value(u"names_salt"_q).toString().toLatin1());
 }
 
 [[nodiscard]] State &Loaded() {
@@ -200,6 +207,11 @@ void Save() {
 		ReadPaceKey(Loaded().humanReadPace.current()));
 	object.insert(u"keywords"_q, Loaded().keywords.current());
 	object.insert(u"translate_to"_q, Loaded().translateTo);
+	if (!Loaded().namesSalt.isEmpty()) {
+		object.insert(
+			u"names_salt"_q,
+			QString::fromLatin1(Loaded().namesSalt.toBase64()));
+	}
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto file = QSaveFile(SettingsPath());
 	if (file.open(QIODevice::WriteOnly)) {
@@ -374,10 +386,11 @@ void StartApp() {
 		});
 #endif // Q_OS_WIN
 
-	// Streamer mode changes what the chat list paints: repaint everything.
+	// Streamer mode changes names and what the chat list paints.
 	EnabledValue(
 		Option::StreamerMode
 	) | rpl::skip(1) | rpl::on_next([] {
+		RefreshShownNames();
 		Core::App().enumerateWindows([](not_null<Window::Controller*> w) {
 			const auto widget = w->widget();
 			widget->update();
@@ -427,6 +440,16 @@ void SetEnabled(Option option, bool enabled) {
 
 rpl::producer<bool> EnabledValue(Option option) {
 	return Value(option).value();
+}
+
+const QByteArray &NamesSalt() {
+	auto &state = Loaded();
+	if (state.namesSalt.size() != kNamesSaltSize) {
+		state.namesSalt = QByteArray(kNamesSaltSize, Qt::Uninitialized);
+		base::RandomFill(state.namesSalt.data(), kNamesSaltSize);
+		Save();
+	}
+	return state.namesSalt;
 }
 
 bool GhostActive() {

@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item_components.h"
 #include "lang/lang_keys.h"
 #include "ui/text/format_values.h"
+#include "zengram/zengram_names.h"
 
 namespace HistoryView {
 
@@ -88,7 +89,8 @@ QString MessageAccessibilityName(
 			lines.push_back(tr::lng_forwarded(
 				tr::now,
 				lt_user,
-				forwarded->originalHiddenSenderInfo->name));
+				Zengram::ShownName(
+					forwarded->originalHiddenSenderInfo->name)));
 		}
 	}
 
@@ -304,7 +306,7 @@ QString MessageAccessibilityName(
 	}
 	if (const auto signed_ = item->Get<HistoryMessageSigned>()) {
 		if (!signed_->author.isEmpty()) {
-			statusParts.push_back(signed_->author);
+			statusParts.push_back(Zengram::ShownName(signed_->author));
 		}
 	}
 	lines.push_back(statusParts.join(u" "_q));
@@ -571,7 +573,7 @@ QString MessageSubItemValue(
 				return tr::lng_forwarded(
 					tr::now,
 					lt_user,
-					fwd->originalHiddenSenderInfo->name);
+					Zengram::ShownName(fwd->originalHiddenSenderInfo->name));
 			}
 		}
 		return {};
@@ -784,7 +786,7 @@ QString MessageSubItemValue(
 	case MessageSubItem::Signature: {
 		const auto signed_ = data->Get<HistoryMessageSigned>();
 		if (signed_ && !signed_->author.isEmpty()) {
-			return signed_->author;
+			return Zengram::ShownName(signed_->author);
 		}
 		return {};
 	}
@@ -1102,7 +1104,7 @@ QString MessageSubItemValue(
 			return {};
 		}
 		if (!fwd->originalPostAuthor.isEmpty()) {
-			return fwd->originalPostAuthor;
+			return Zengram::ShownName(fwd->originalPostAuthor);
 		}
 		if (fwd->imported) {
 			return u"Imported"_q;

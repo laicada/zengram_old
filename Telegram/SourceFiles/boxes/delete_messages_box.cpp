@@ -349,7 +349,7 @@ auto DeleteMessagesBox::revokeText(not_null<PeerData*> peer) const
 			result.checkbox = tr::lng_delete_for_other_check(
 				tr::now,
 				lt_user,
-				{ user->firstName },
+				{ user->shortName() },
 				tr::rich);
 		} else {
 			result.checkbox.text = tr::lng_delete_for_everyone_check(tr::now);
@@ -390,7 +390,7 @@ auto DeleteMessagesBox::revokeText(not_null<PeerData*> peer) const
 			result.checkbox = tr::lng_delete_for_other_check(
 				tr::now,
 				lt_user,
-				{ user->firstName },
+				{ user->shortName() },
 				tr::rich);
 		} else {
 			result.checkbox.text = tr::lng_delete_for_everyone_check(tr::now);

@@ -227,6 +227,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_details.h"
 #include "zengram/zengram_runes.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -12041,7 +12042,10 @@ void HistoryWidget::updateReplyEditText(not_null<HistoryItem*> item) {
 		const auto &quote = HistoryView::Reply::ComposePreviewQuote(_replyTo);
 		return (_editMsgId || quote.empty())
 			? item->inReplyText()
-			: quote;
+			: Zengram::WithShownMentions(
+				&session(),
+				quote,
+				item->isPost());
 	}();
 	_replyEditMsgText.setMarkedText(
 		st::defaultTextStyle,

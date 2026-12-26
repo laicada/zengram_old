@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/power_saving.h"
 #include "ui/rect.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 
@@ -557,9 +558,13 @@ QSize WebPage::countOptimalSize() {
 	}
 
 	// init layout
-	const auto title = TextUtilities::SingleLine(_data->title.isEmpty()
+	const auto realTitle = TextUtilities::SingleLine(_data->title.isEmpty()
 		? _data->author
 		: _data->title);
+	const auto title = (_data->type == WebPageType::User
+		|| _data->type == WebPageType::Profile)
+		? Zengram::ShownName(realTitle)
+		: realTitle;
 	using Flag = MediaWebPageFlag;
 	if (_data->hasLargeMedia && (_flags & Flag::ForceLargeMedia)) {
 		_asArticle = 0;

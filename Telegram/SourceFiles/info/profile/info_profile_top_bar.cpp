@@ -1683,7 +1683,7 @@ Fn<void()> TopBar::setupUserpicButton(
 	const auto editorData = [=](ChosenType type) {
 		const auto user = _peer->asUser();
 		const auto name = (user && !user->firstName.isEmpty())
-			? user->firstName
+			? user->shortName()
 			: _peer->name();
 		const auto phrase = (type == ChosenType::Suggest)
 			? &tr::lng_profile_suggest_sure

@@ -71,6 +71,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_runes.h"
+#include "ui/item_text_options.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -5149,6 +5151,29 @@ MessageSelection Message::selectionFromStates(
 		currentEndpoint);
 }
 
+TextForMimeData Message::realTextForMimeData(TextSelection selection) const {
+	if (const auto item = Zengram::Streaming() ? textItem() : nullptr) {
+		// Zengram: copy the usernames, not the runes shown instead of them.
+		const auto real = item->translatedTextWithLocalEntities();
+		const auto shown = Zengram::WithShownMentions(
+			&history()->session(),
+			real,
+			item->isPost());
+		if (shown.text != real.text) {
+			auto string = Ui::Text::String(st::msgMinWidth);
+			string.setMarkedText(
+				st::messageTextStyle,
+				real,
+				Ui::ItemTextOptions(item),
+				Core::TextContext({ .session = &history()->session() }));
+			if (string.length() == text().length()) {
+				return string.toTextForMimeData(selection);
+			}
+		}
+	}
+	return text().toTextForMimeData(selection);
+}
+
 TextForMimeData Message::selectedText(TextSelection selection) const {
 	const auto media = this->media();
 	auto logEntryOriginalResult = TextForMimeData();
@@ -5162,7 +5187,7 @@ TextForMimeData Message::selectedText(TextSelection selection) const {
 		? skipTextSelection(selection)
 		: selection;
 	auto textResult = hasVisibleText()
-		? text().toTextForMimeData(textSelection)
+		? realTextForMimeData(textSelection)
 		: TextForMimeData();
 	auto mediaResult = (media && (mediaDisplayed || isHiddenByGroup()))
 		? media->selectedText(mediaSelection)

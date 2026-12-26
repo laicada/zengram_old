@@ -330,7 +330,7 @@ void UserpicButton::choosePhotoLocally() {
 	const auto editorData = [=](ChosenType type) {
 		const auto user = _peer ? _peer->asUser() : nullptr;
 		const auto name = (user && !user->firstName.isEmpty())
-			? user->firstName
+			? user->shortName()
 			: _peer
 			? _peer->name()
 			: QString();

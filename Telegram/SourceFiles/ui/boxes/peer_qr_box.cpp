@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat_helpers.h"
@@ -1604,7 +1605,9 @@ void FillPeerQrBox(
 				peer,
 				true
 			) | rpl::on_next([=](const TextWithEntities &username) {
-				state->username = username.text.toUpper();
+				state->username = Zengram::ShownMention(
+					peer,
+					username.text).toUpper();
 				surface->setUsername(state->username);
 			}, box->lifetime());
 		}

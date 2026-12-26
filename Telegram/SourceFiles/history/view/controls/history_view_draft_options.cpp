@@ -608,7 +608,7 @@ void PreviewWrap::paintEvent(QPaintEvent *e) {
 				st::msgPhotoSize);
 		} else if (const auto info = item->displayHiddenSenderInfo()) {
 			if (info->customUserpic.empty()) {
-				info->emptyUserpic.paintCircle(
+				info->emptyUserpic().paintCircle(
 					p,
 					st::historyPhotoLeft,
 					userpicTop,

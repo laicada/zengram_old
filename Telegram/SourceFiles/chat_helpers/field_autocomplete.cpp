@@ -54,6 +54,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rect.h"
 #include "ui/round_rect.h"
 #include "ui/ui_utility.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -1295,7 +1296,9 @@ void FieldAutocomplete::Inner::paintRows(QPainter &p, QRect clip) {
 		if (!_mrows->empty()) {
 			auto &row = _mrows->at(i);
 			const auto user = row.user;
-			const auto username = PrimaryUsername(user);
+			const auto username = Zengram::ShownUsername(
+				user,
+				PrimaryUsername(user));
 			auto first = (!filterIsEmpty
 				&& username.startsWith(filter, Qt::CaseInsensitive))
 				? ('@' + username.mid(0, filterSize))
@@ -2039,7 +2042,7 @@ void InitFieldAutocomplete(
 			&& data.method == FieldAutocomplete::ChooseMethod::ByClick;
 		if (data.mention.isEmpty() || ctrlClick) {
 			field->insertTag(
-				user->firstName.isEmpty() ? user->name() : user->firstName,
+				user->realShortName(), // It is sent to others.
 				PrepareMentionTag(user));
 		} else {
 			field->insertTag('@' + data.mention);

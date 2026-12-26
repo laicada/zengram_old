@@ -1016,6 +1016,7 @@ void Panel::initLayout() {
 		return (_call != nullptr) && (update.peer == _user);
 	}) | rpl::on_next([=](const Data::PeerUpdate &update) {
 		_name->setText(_call->user()->name());
+		window()->setTitle(_user->name());
 		updateControlsGeometry();
 	}, lifetime());
 

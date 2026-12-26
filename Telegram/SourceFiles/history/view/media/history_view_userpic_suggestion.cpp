@@ -48,7 +48,7 @@ void ShowUserpicSuggestion(
 	const auto photo = media->owner();
 	const auto from = peer->asUser();
 	const auto name = (from && !from->firstName.isEmpty())
-		? from->firstName
+		? from->shortName()
 		: peer->name();
 	if (photo->hasVideo()) {
 		const auto done = [=](Fn<void()> close) {

@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu.h"
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -1388,7 +1389,8 @@ void GlobalPeersController::appendRow(not_null<PeerData*> peer) {
 	auto row = std::make_unique<ChannelRow>(peer);
 	row->setActive(isActive(peer));
 	auto status = QStringList();
-	if (const auto username = peer->username(); !username.isEmpty()) {
+	if (const auto username = Zengram::ShownUsername(peer)
+		; !username.isEmpty()) {
 		status.push_back('@' + username);
 	}
 	const auto channel = peer->asChannel();

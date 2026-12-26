@@ -52,6 +52,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/power_saving.h"
 #include "ui/rect.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_credits.h"
@@ -182,7 +184,7 @@ void HistoryMessageGuestChat::create(
 		PeerId visitorId) {
 	visitor = owner->peer(visitorId);
 	const auto firstName = visitor->isUser()
-		? visitor->asUser()->firstName
+		? visitor->shortName()
 		: visitor->name();
 	maxWidth = st::msgServiceNameFont->width(
 		tr::lng_guest_chat_for(tr::now, lt_user, firstName));
@@ -201,7 +203,7 @@ void HistoryMessageGuestChat::resize(int32 availw) const {
 		width = 0;
 	} else {
 		const auto firstName = visitor->isUser()
-			? visitor->asUser()->firstName
+			? visitor->shortName()
 			: visitor->name();
 		text = tr::lng_guest_chat_for(tr::now, lt_user, firstName);
 		if (availw < maxWidth) {
@@ -220,11 +222,7 @@ HiddenSenderInfo::HiddenSenderInfo(
 : name(name)
 , colorIndex(colorIndex.value_or(
 	Data::DecideColorIndex(Data::FakePeerIdForJustName(name))))
-, emptyUserpic(
-	Ui::EmptyUserpic::UserpicColor(this->colorIndex),
-	(external
-		? Ui::EmptyUserpic::ExternalName()
-		: name)) {
+, _external(external) {
 	Expects(!name.isEmpty());
 
 	const auto parts = name.trimmed().split(' ', Qt::SkipEmptyParts);
@@ -240,9 +238,34 @@ HiddenSenderInfo::HiddenSenderInfo(
 	}
 }
 
+void HiddenSenderInfo::validateShownName() const {
+	const auto hidden = Zengram::Streaming();
+	if (_nameHidden != hidden) {
+		_nameHidden = hidden;
+		_nameText = Ui::Text::String();
+		_emptyUserpic = std::nullopt;
+	}
+}
+
+const Ui::EmptyUserpic &HiddenSenderInfo::emptyUserpic() const {
+	validateShownName();
+	if (!_emptyUserpic) {
+		_emptyUserpic.emplace(
+			Ui::EmptyUserpic::UserpicColor(colorIndex),
+			(_external
+				? Ui::EmptyUserpic::ExternalName()
+				: Zengram::ShownName(name)));
+	}
+	return *_emptyUserpic;
+}
+
 const Ui::Text::String &HiddenSenderInfo::nameText() const {
+	validateShownName();
 	if (_nameText.isEmpty()) {
-		_nameText.setText(st::msgNameStyle, name, Ui::NameTextOptions());
+		_nameText.setText(
+			st::msgNameStyle,
+			Zengram::ShownName(name),
+			Ui::NameTextOptions());
 	}
 	return _nameText;
 }
@@ -280,13 +303,13 @@ bool HiddenSenderInfo::paintCustomUserpic(
 	}
 	const auto image = *view.cloud;
 	if (image.isNull()) {
-		emptyUserpic.paintCircle(p, x, y, outerWidth, size);
+		emptyUserpic().paintCircle(p, x, y, outerWidth, size);
 		return valid;
 	}
 	Ui::ValidateUserpicCache(
 		view,
 		image.isNull() ? nullptr : &image,
-		image.isNull() ? &emptyUserpic : nullptr,
+		image.isNull() ? &emptyUserpic() : nullptr,
 		size * style::DevicePixelRatio(),
 		Ui::PeerUserpicShape::Circle);
 	p.drawImage(QRect(x, y, size, size), view.cached);
@@ -300,7 +323,7 @@ TextWithEntities HistoryMessageForwarded::phrase(
 	const auto name = TextWithEntities{
 		.text = (originalSender
 			? originalSender->name()
-			: originalHiddenSenderInfo->name)
+			: Zengram::ShownName(originalHiddenSenderInfo->name))
 	};
 	auto result = std::move(userpic);
 	if (!originalPostAuthor.isEmpty()) {
@@ -310,7 +333,7 @@ TextWithEntities HistoryMessageForwarded::phrase(
 				lt_channel,
 				name,
 				lt_user,
-				{ .text = originalPostAuthor },
+				{ .text = Zengram::ShownName(originalPostAuthor) },
 				tr::marked));
 	} else {
 		result.append(name);

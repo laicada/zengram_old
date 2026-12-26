@@ -2986,6 +2986,8 @@ PRIVATE
     zengram/zengram_login_code.h
     zengram/zengram_look.cpp
     zengram/zengram_look.h
+    zengram/zengram_names.cpp
+    zengram/zengram_names.h
     zengram/zengram_palette.cpp
     zengram/zengram_palette.h
     zengram/zengram_peer_time.cpp

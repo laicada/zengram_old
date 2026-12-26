@@ -46,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_lock_widgets.h"
 #include "window/window_restore_shell.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_basic.h"
 #include "styles/style_dialogs.h"
@@ -703,7 +704,7 @@ std::optional<SavedWindow> SavedWindows::serializeWindow(
 				? topic->title()
 				: peer->isSelf()
 				? tr::lng_saved_messages(tr::now)
-				: peer->name();
+				: peer->realName();
 		}
 	}
 	result.position = window->widget()->countPositionForSave();
@@ -1097,7 +1098,12 @@ SavedWindows::Step *SavedWindows::stepById(int stepId) const {
 rpl::producer<QString> SavedWindows::shellTitleValue(
 		const SavedWindow &data,
 		not_null<Main::Session*> session) const {
-	const auto title = data.title;
+	const auto person = data.thread.peer
+		&& peerIsUser(data.thread.peer)
+		&& !data.thread.topicRootId;
+	const auto title = person
+		? Zengram::ShownName(data.title)
+		: data.title;
 	const auto type = data.type;
 	const auto sharedMediaType = data.sharedMediaType;
 	const auto weak = base::make_weak(session);

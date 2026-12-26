@@ -34,7 +34,7 @@ enum class Option {
 	SearchFilters,    // Type, date and sender filters in global search.
 	TranslateOwn,     // Translate own text in the message field.
 	LocalTranscribe,  // On-device voice transcription without Premium.
-	StreamerMode,     // Hide previews, notification text and phone numbers.
+	StreamerMode,     // Hide previews, notification text, phones and names.
 	GhostAutoOffline, // Go offline right after sending something.
 	GhostReadOnAction,  // Ghost read: still read a chat when acting in it.
 	GhostSchedule,    // Send through the schedule, so as not to go online.
@@ -74,6 +74,9 @@ void SetEnabled(Option option, bool enabled);
 [[nodiscard]] rpl::producer<bool> GhostActiveValue();
 void SetGhostActive(bool active);
 [[nodiscard]] rpl::producer<int> GhostCountValue(); // How many of five.
+
+// Random bytes of this computer, for the runes instead of names.
+[[nodiscard]] const QByteArray &NamesSalt();
 
 // Streamer mode: whether to hide something private right now.
 [[nodiscard]] inline bool Streaming() {

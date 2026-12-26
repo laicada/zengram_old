@@ -31,6 +31,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 #include "window/window_peer_menu_contact.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -268,7 +270,7 @@ Contact::Contact(
 
 	_nameLine.setText(
 		st::webPageTitleStyle,
-		langFullName(data.firstName, data.lastName),
+		Zengram::ShownName(langFullName(data.firstName, data.lastName)),
 		Ui::WebpageTextTitleOptions());
 
 	auto seen = base::flat_set<QString>();
@@ -284,7 +286,9 @@ Contact::Contact(
 		if (!number.isEmpty() && seen.emplace(key).second) {
 			_phoneLines.emplace_back().setText(
 				st::webPageDescriptionStyle,
-				Ui::FormatPhone(number),
+				(Zengram::Streaming()
+					? Zengram::Tr("Hidden", "Скрыт")
+					: Ui::FormatPhone(number)),
 				Ui::WebpageTextTitleOptions());
 		}
 	};

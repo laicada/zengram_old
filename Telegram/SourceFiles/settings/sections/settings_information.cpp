@@ -65,6 +65,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_logout_box.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_chat.h" // popupMenuExpandedSeparator
 #include "styles/style_dialogs.h"
@@ -393,7 +394,8 @@ not_null<Ui::SettingsButton*> AddRow(
 		IconDescriptor &&descriptor,
 		bool markedValue = false,
 		Fn<void(not_null<Ui::PopupMenu*>)> menuExtender = nullptr,
-		const style::icon *copyIcon = nullptr) {
+		const style::icon *copyIcon = nullptr,
+		Fn<QString()> copyText = nullptr) {
 	const auto wrap = markedValue
 		? AddButtonWithIcon(
 			container,
@@ -424,7 +426,12 @@ not_null<Ui::SettingsButton*> AddRow(
 		if (button == Qt::LeftButton) {
 			edit();
 		} else if (!forcopy->isEmpty()) {
-			ShowMenu(wrap, copyButton, *forcopy, copyIcon, menuExtender);
+			ShowMenu(
+				wrap,
+				copyButton,
+				copyText ? copyText() : *forcopy,
+				copyIcon,
+				menuExtender);
 		}
 	}, wrap->lifetime());
 
@@ -599,7 +606,11 @@ void SetupRows(
 		Info::Profile::NameValue(self) | rpl::map(tr::marked),
 		tr::lng_profile_copy_fullname(tr::now),
 		showEditName,
-		{ &st::menuIconProfile });
+		{ &st::menuIconProfile },
+		false,
+		nullptr,
+		nullptr,
+		[=] { return self->realName(); });
 	if (targets) {
 		targets->name = nameButton;
 	}
@@ -642,9 +653,10 @@ void SetupRows(
 	auto usernameValue = rpl::combine(
 		std::move(username),
 		tr::lng_settings_username_add()
-	) | rpl::map([](const TextWithEntities &username, const QString &add) {
+	) | rpl::map([=](const TextWithEntities &username, const QString &add) {
 		if (!username.text.isEmpty()) {
-			return username;
+			return TextWithEntities{
+				Zengram::ShownMention(self, username.text) };
 		}
 		auto result = TextWithEntities{ add };
 		result.entities.push_back({
@@ -671,7 +683,11 @@ void SetupRows(
 				session->api().usernames().requestToCache(session->user());
 			}, box->lifetime());
 		},
-		{ &st::menuIconUsername });
+		{ &st::menuIconUsername },
+		false,
+		nullptr,
+		nullptr,
+		[=] { return '@' + self->username(); });
 	if (targets) {
 		targets->username = usernameButton;
 	}

@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/dynamic_thumbnails.h"
 #include "window/window_session_controller.h"
 
+#include "zengram/zengram_settings.h"
 #include "styles/style_menu_icons.h"
 
 namespace Dialogs::Stories {
@@ -182,7 +183,10 @@ rpl::producer<Content> ContentForSession(
 			stories->sourcesChanged(list),
 			session->api().stories().uploadsChanges(),
 			session->appConfig().refreshed(),
-			stories->viewedSelfTillChanged()
+			stories->viewedSelfTillChanged(),
+			Zengram::EnabledValue(
+				Zengram::Option::StreamerMode
+			) | rpl::skip(1) | rpl::to_empty
 		)) | rpl::on_next([=] {
 			consumer.put_next(state->next());
 		}, result);

@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/rp_widget.h"
 #include "ui/ui_utility.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_calls.h"
 #include "styles/style_media_view.h"
@@ -294,7 +295,7 @@ struct MadePrivacyBadge {
 				peer,
 				st::storiesRepostUserpicPadding)));
 	}
-	result.append(name);
+	result.append(peer ? name : Zengram::ShownName(name));
 	return tr::link(result);
 }
 

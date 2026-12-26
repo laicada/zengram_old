@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/power_saving.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -180,7 +181,10 @@ void ReplyPillHeader::updateShownMessageText() {
 		((quote.empty()
 				|| !_shownMessage->computeUnavailableReason().isEmpty())
 			? _shownMessage->inReplyText()
-			: quote),
+			: Zengram::WithShownMentions(
+				&_shownMessage->history()->session(),
+				quote,
+				_shownMessage->isPost())),
 		Ui::DialogTextOptions(),
 		context);
 }

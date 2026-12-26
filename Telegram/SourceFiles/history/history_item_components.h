@@ -177,7 +177,7 @@ public:
 	QString firstName;
 	QString lastName;
 	uint8 colorIndex = 0;
-	Ui::EmptyUserpic emptyUserpic;
+	[[nodiscard]] const Ui::EmptyUserpic &emptyUserpic() const;
 	mutable Data::CloudImage customUserpic;
 
 	[[nodiscard]] static ClickHandlerPtr ForwardClickHandler();
@@ -199,7 +199,12 @@ public:
 	}
 
 private:
+	void validateShownName() const;
+
+	const bool _external = false;
+	mutable std::optional<Ui::EmptyUserpic> _emptyUserpic;
 	mutable Ui::Text::String _nameText;
+	mutable bool _nameHidden = false; // Zengram: runes instead of it.
 
 };
 

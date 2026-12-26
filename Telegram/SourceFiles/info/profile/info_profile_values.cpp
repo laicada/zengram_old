@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/format_values.h" // Ui::FormatPhone
 #include "ui/text/text_utilities.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_names.h"
 
 #include <QtCore/QDate>
 
@@ -270,13 +271,17 @@ TextWithEntities AboutWithEntities(
 	if (stripExternal) {
 		StripExternalLinks(&peer->session(), result);
 	}
-	return result;
+	return Zengram::WithShownMentions(
+		&peer->session(),
+		std::move(result),
+		!user);
 }
 
 rpl::producer<TextWithEntities> AboutValue(not_null<PeerData*> peer) {
-	return PlainAboutValue(
-		peer
-	) | rpl::map([peer](const QString &value) {
+	return rpl::combine(
+		PlainAboutValue(peer),
+		Zengram::EnabledValue(Zengram::Option::StreamerMode)
+	) | rpl::map([peer](const QString &value, bool) {
 		return AboutWithEntities(peer, value);
 	});
 }

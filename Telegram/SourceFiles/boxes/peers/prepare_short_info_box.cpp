@@ -29,6 +29,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "ui/delayed_activation.h" // PreventDelayedActivation
 #include "window/window_session_controller.h"
+#include "zengram/zengram_names.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_info.h"
 #include "styles/style_menu_icons.h"
@@ -230,13 +232,15 @@ void ProcessFullPhoto(
 			.channelLink = (hasChannel
 				? channel->session().createInternalLinkFull(channelUsername)
 				: QString()),
-			.phone = user ? Ui::FormatPhone(user->phone()) : QString(),
+			.phone = (user && !Zengram::Streaming())
+				? Ui::FormatPhone(user->phone())
+				: QString(),
 			.link = ((user || username.isEmpty())
 				? QString()
 				: peer->session().createInternalLinkFull(username)),
 			.about = Info::Profile::AboutWithEntities(peer, peer->about()),
 			.username = ((user && !username.isEmpty())
-				? ('@' + username)
+				? ('@' + Zengram::ShownUsername(peer))
 				: QString()),
 			.usernameLink = ((user && !username.isEmpty())
 				? Info::Profile::UsernameUrl(peer, username, true)

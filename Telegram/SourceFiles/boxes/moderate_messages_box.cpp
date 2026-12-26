@@ -1675,7 +1675,7 @@ void DeleteChatBox(
 					? tr::lng_delete_for_other_check(
 						tr::now,
 						lt_user,
-						TextWithEntities{ maybeUser->firstName },
+						TextWithEntities{ maybeUser->shortName() },
 						tr::rich)
 					: tr::lng_delete_for_everyone_check(
 						tr::now,

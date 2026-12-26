@@ -721,7 +721,7 @@ void EditAdminBox::prepare() {
 								.text = tr::lng_profile_sure_remove_admin(
 									tr::now,
 									lt_user,
-									user()->firstName),
+									user()->shortName()),
 								.confirmed = confirmed,
 								.confirmText = tr::lng_box_remove(),
 							}));
@@ -1111,7 +1111,7 @@ void EditRestrictedBox::prepare() {
 						.text = tr::lng_profile_sure_kick(
 							tr::now,
 							lt_user,
-							user()->firstName),
+							user()->shortName()),
 						.confirmed = confirmed,
 						.confirmText = tr::lng_box_remove(),
 					}));

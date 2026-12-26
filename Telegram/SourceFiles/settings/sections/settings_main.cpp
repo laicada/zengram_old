@@ -91,6 +91,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat_helpers.h"
 #include "styles/style_info.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_names.h"
 
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
@@ -279,7 +280,7 @@ void Cover::initViewers() {
 	) | rpl::on_next([=](const TextWithEntities &value) {
 		_username->setMarkedText(tr::link(value.text.isEmpty()
 			? tr::lng_settings_username_add(tr::now)
-			: value.text));
+			: Zengram::ShownMention(_user, value.text)));
 		refreshUsernameGeometry(width());
 	}, lifetime());
 
