@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_history.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_runes.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_credits.h"
@@ -521,7 +522,7 @@ void BottomInfo::layoutDateText() {
 	const auto editedPrimary = !updated
 		&& (_data.flags & Data::Flag::EditedPrimary)
 		&& !(_data.flags & Data::Flag::ForwardedDate);
-	const auto edited = (_data.flags & Data::Flag::Deleted)
+	const auto edited = _data.runes + ((_data.flags & Data::Flag::Deleted)
 		? (Zengram::Tr("deleted", "удалено") + ' ')
 		: editedPrimary
 		? QString()
@@ -533,7 +534,7 @@ void BottomInfo::layoutDateText() {
 		? (tr::lng_approximate(tr::now) + ' ')
 		: _data.scheduleRepeatPeriod
 		? (SchedulePeriodText(_data.scheduleRepeatPeriod) + ' ')
-		: QString();
+		: QString());
 	const auto author = _data.author;
 	const auto prefix = !author.isEmpty() ? u", "_q : QString();
 	const auto date = editedPrimary
@@ -737,6 +738,8 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
 	if (IsAnchoredEphemeral(item)) {
 		result.flags |= Flag::Updated;
 	}
+	const auto textItem = message->textItem();
+	result.runes = Zengram::RunesMark(textItem ? textItem : item.get());
 	if (Zengram::IsDeletedKept(item)) {
 		result.flags |= Flag::Deleted;
 	}

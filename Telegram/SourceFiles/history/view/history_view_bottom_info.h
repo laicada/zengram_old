@@ -66,6 +66,7 @@ public:
 		std::optional<int> views;
 		std::optional<int> replies;
 		std::optional<int> forwardsCount;
+		QString runes; // Zengram: a mark for a message in runes.
 		Flags flags;
 	};
 	BottomInfo(not_null<::Data::Reactions*> reactionsOwner, Data &&data);

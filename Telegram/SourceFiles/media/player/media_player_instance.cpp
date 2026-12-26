@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/view/media_view_playback_progress.h"
 #include "storage/storage_account.h"
 #include "window/window_controller.h"
+#include "zengram/zengram_voice_part.h"
 
 namespace Media {
 namespace Player {
@@ -1514,7 +1515,8 @@ void Instance::emitUpdate(AudioMsgId::Type type, CheckCallback check) {
 		if (data->isPlaying && state.state == State::StoppedAtEnd) {
 			if (repeat(data) == RepeatMode::One) {
 				play(data->current);
-			} else if (OptionDisableAutoplayNext.value()) {
+			} else if (OptionDisableAutoplayNext.value()
+				|| Zengram::VoicePartPlaying(state.id)) {
 				finished = true;
 			} else if (!moveInPlaylist(data, 1, true)) {
 				finished = true;

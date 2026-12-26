@@ -127,8 +127,8 @@ void RememberEdit(
 		|| item->isService()) {
 		return;
 	}
-	const auto &old = item->originalText();
-	if (old.text == newText.text) {
+	const auto &old = item->readableText();
+	if (item->originalText().text == newText.text) {
 		return;
 	}
 	Instance().edits[KeyFor(item)].push_back({
@@ -154,7 +154,7 @@ void AddEditHistoryAction(
 	auto versions = i->second;
 	auto current = Version{
 		.date = CurrentVersionDate(item),
-		.text = item->originalText(),
+		.text = item->readableText(),
 	};
 	menu->addAction(Tr("Edit history", "История правок"), [=] {
 		show->showBox(Box(EditHistoryBox, versions, current));

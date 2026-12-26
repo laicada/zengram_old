@@ -460,6 +460,9 @@ public:
 	void sendShortcutMessages(
 		not_null<PeerData*> peer,
 		BusinessShortcutId id);
+	void sendRichMessageInRunes( // Zengram.
+		const Iv::RichPage &page,
+		const SendAction &action);
 	void sendRichMessage(
 		not_null<HistoryItem*> item,
 		const MTPInputRichMessage &richMessage,

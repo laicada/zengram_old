@@ -67,7 +67,10 @@ crl::time LastSettingsQueryMs/* = 0*/;
 
 [[nodiscard]] std::wstring NotificationTemplate(
 		QString id,
-		Window::Notifications::Manager::DisplayOptions options) {
+		Window::Notifications::Manager::DisplayOptions options,
+		const std::vector<
+			Window::Notifications::NativeManager::NotificationAction
+		> &custom) {
 	const auto wid = id.replace('&', "&amp;").toStdWString();
 	const auto fastReply = LR"(
 		<input id="fastReply" type="text" placeHolderContent=""/>
@@ -84,7 +87,21 @@ crl::time LastSettingsQueryMs/* = 0*/;
             arguments="action=mark&amp;)" + wid + LR"("
             activationType="background"/>
 )";
+	auto customActions = std::wstring();
+	for (const auto &action : custom) {
+		customActions += LR"(
+        <action
+            content=")" + action.text.toHtmlEscaped().toStdWString() + LR"("
+            arguments="action=custom&amp;custom=)"
+				+ action.id.toHtmlEscaped().toStdWString()
+				+ L"&amp;"
+				+ wid
+				+ LR"("
+            activationType="background"/>
+)";
+	}
 	const auto actions = (options.hideReplyButton ? L"" : fastReply)
+		+ customActions
 		+ (options.hideMarkAsRead ? L"" : markAsRead);
 	return LR"(
 <toast launch="action=open&amp;)" + wid + LR"(">
@@ -207,11 +224,10 @@ void SetMarkAsReadText(
 	const auto length = int(nodeList.Length());
 	for (auto i = 0; i != length; ++i) {
 		const auto attributes = nodeList.Item(i).Attributes();
-		if (!attributes.GetNamedItem(L"imageUri")) {
-			return SetNodeValueString(
-				toastXml,
-				attributes.GetNamedItem(L"content"),
-				text);
+		const auto content = attributes.GetNamedItem(L"content");
+		if (!attributes.GetNamedItem(L"imageUri")
+			&& content.InnerText().empty()) { // Not a custom action.
+			return SetNodeValueString(toastXml, content, text);
 		}
 	}
 }
@@ -737,6 +753,8 @@ void Manager::Private::handleActivation(const ToastActivation &activation) {
 		manager->notificationReplied(id, text);
 	} else if (action == "mark") {
 		manager->notificationReplied(id, TextWithTags());
+	} else if (action == "custom") {
+		manager->notificationActionActivated(id, parsed.value("custom"));
 	} else {
 		manager->notificationActivated(id, {
 			.draft = std::move(text),
@@ -792,7 +810,10 @@ bool Manager::Private::showNotificationInTryCatch(
 
 	const auto modern = Platform::IsWindows10OrGreater();
 	if (modern) {
-		toastXml.LoadXml(NotificationTemplate(idString, info.options));
+		toastXml.LoadXml(NotificationTemplate(
+			idString,
+			info.options,
+			info.actions));
 	} else {
 		toastXml = ToastNotificationManager::GetTemplateContent(
 			(withSubtitle

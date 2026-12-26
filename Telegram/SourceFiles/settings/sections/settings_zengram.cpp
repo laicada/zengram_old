@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_cleanup.h"
 #include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_temporary_join.h"
+#include "zengram/zengram_read_delay.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_updater.h"
 #include "zengram/zengram_theme_editor.h"
@@ -42,21 +43,25 @@ using namespace Builder;
 using ::Zengram::Option;
 using ::Zengram::Tr;
 
-void QuietHoursBox(not_null<Ui::GenericBox*> box) {
-	box->setTitle(rpl::single(Tr("Quiet hours", "Тихие часы")));
+void TimeSpanBox(
+		not_null<Ui::GenericBox*> box,
+		QString title,
+		QString about,
+		int fromNow,
+		int toNow,
+		Fn<void(int from, int to)> save) {
+	box->setTitle(rpl::single(title));
 	const auto from = box->addRow(object_ptr<Ui::InputField>(
 		box,
 		st::defaultInputField,
 		rpl::single(Tr("From (HH:MM)", "С (ЧЧ:ММ)")),
-		::Zengram::FormatMinutes(::Zengram::QuietFrom())));
+		::Zengram::FormatMinutes(fromNow)));
 	const auto to = box->addRow(object_ptr<Ui::InputField>(
 		box,
 		st::defaultInputField,
 		rpl::single(Tr("To (HH:MM)", "До (ЧЧ:ММ)")),
-		::Zengram::FormatMinutes(::Zengram::QuietTo())));
-	Ui::AddDividerText(box->verticalLayout(), rpl::single(Tr(
-		"Chats are added to quiet hours from their menu.",
-		"Чаты добавляются в тихие часы через их меню (⋮).")));
+		::Zengram::FormatMinutes(toNow)));
+	Ui::AddDividerText(box->verticalLayout(), rpl::single(about));
 	box->setFocusCallback([=] {
 		from->setFocusFast();
 	});
@@ -68,13 +73,38 @@ void QuietHoursBox(not_null<Ui::GenericBox*> box) {
 		} else if (!toValue) {
 			to->showError();
 		} else {
-			::Zengram::SetQuietHours(*fromValue, *toValue);
+			save(*fromValue, *toValue);
 			box->closeBox();
 		}
 	});
 	box->addButton(tr::lng_cancel(), [=] {
 		box->closeBox();
 	});
+}
+
+void QuietHoursBox(not_null<Ui::GenericBox*> box) {
+	TimeSpanBox(
+		box,
+		Tr("Quiet hours", "Тихие часы"),
+		Tr(
+			"Chats are added to quiet hours from their menu.",
+			"Чаты добавляются в тихие часы через их меню (⋮)."),
+		::Zengram::QuietFrom(),
+		::Zengram::QuietTo(),
+		::Zengram::SetQuietHours);
+}
+
+void HumanReadNightBox(not_null<Ui::GenericBox*> box) {
+	const auto night = ::Zengram::HumanReadNight();
+	TimeSpanBox(
+		box,
+		Tr("Night", "Ночь"),
+		Tr(
+			"Chats wait for the morning. Set the same time twice to turn it off.",
+			"Чаты ждут до утра. Чтобы выключить, поставьте одинаковое время."),
+		night.from,
+		night.till,
+		[](int from, int to) { ::Zengram::SetHumanReadNight({ from, to }); });
 }
 
 void KeywordsBox(not_null<Ui::GenericBox*> box) {
@@ -99,7 +129,7 @@ void KeywordsBox(not_null<Ui::GenericBox*> box) {
 	});
 }
 
-void AddToggle(
+Ui::SettingsButton *AddToggle(
 		SectionBuilder &builder,
 		const char *id,
 		Option option,
@@ -120,6 +150,7 @@ void AddToggle(
 			::Zengram::SetEnabled(option, enabled);
 		}, toggle->lifetime());
 	}
+	return toggle;
 }
 
 void AddCheck(
@@ -374,6 +405,22 @@ void BuildMessagesCategory(SectionBuilder &builder) {
 
 	AddTitle(
 		builder,
+		"typing",
+		Tr("Typing", "Набор текста"),
+		{ u"layout"_q, u"keyboard"_q });
+	AddToggle(
+		builder,
+		"fix_layout",
+		Option::FixLayout,
+		Tr("Fix a wrong keyboard layout", "Исправлять раскладку"),
+		{ u"layout"_q, u"keyboard"_q, u"punto"_q });
+	AddDivider(
+		builder,
+		"Press Pause or Ctrl+Shift+L and \"ghbdtn\" becomes \"привет\". Press again to go back. The keys can be changed in Settings > Chat Settings > Keyboard Shortcuts.",
+		"Нажмите Pause или Ctrl+Shift+L, и «ghbdtn» станет «привет». Ещё раз вернёт как было. Клавиши меняются в Настройки > Настройки чатов > Горячие клавиши.");
+
+	AddTitle(
+		builder,
 		"confirm",
 		Tr("Ask before sending", "Защита от промахов"),
 		{ u"confirm"_q, u"call"_q, u"sticker"_q, u"voice"_q });
@@ -505,6 +552,22 @@ void BuildNotificationsCategory(SectionBuilder &builder) {
 		builder,
 		"Highlighted and notify you even in muted chats.",
 		"Подсветка и уведомления даже из чатов без звука.");
+
+	AddTitle(
+		builder,
+		"codes",
+		Tr("Login codes", "Коды для входа"),
+		{ u"code"_q });
+	AddToggle(
+		builder,
+		"copy_code",
+		Option::CopyCode,
+		Tr("\"Copy code\" button", "Кнопка «Скопировать код»"),
+		{ u"code"_q, u"copy"_q, u"login"_q });
+	AddDivider(
+		builder,
+		"Appears in a notification when a message has a code. Not shown when message text is hidden in notifications.",
+		"Появляется в уведомлении, когда в сообщении есть код. Если текст в уведомлениях скрыт, кнопки нет.");
 }
 
 // --- Chats and folders ---
@@ -550,6 +613,28 @@ void BuildChatsCategory(SectionBuilder &builder) {
 		builder,
 		"To pin locally, use the chat menu. Search filters are above the found messages. The registration date is approximate.",
 		"Закрепить локально можно в меню чата. Фильтры видны над найденными сообщениями. Дата регистрации примерная.");
+
+	AddTitle(
+		builder,
+		"in_chats",
+		Tr("Inside chats", "Внутри чатов"),
+		{ u"service"_q, u"time"_q });
+	AddToggle(
+		builder,
+		"hide_service_noise",
+		Option::HideServiceNoise,
+		Tr("Hide service messages in groups", "Скрывать служебные сообщения в группах"),
+		{ u"service"_q, u"joined"_q, u"left"_q, u"pinned"_q });
+	AddToggle(
+		builder,
+		"peer_time",
+		Option::PeerTime,
+		Tr("Local time of the other person", "Время собеседника"),
+		{ u"time"_q, u"city"_q, u"zone"_q });
+	AddDivider(
+		builder,
+		"Hides who joined, left or pinned a message. To see a person's time near the name, set the city in the chat menu.",
+		"Скрывает, кто вошёл, вышел или закрепил сообщение. Чтобы видеть время у имени, укажите город в меню чата (⋮).");
 
 	const auto controller = builder.controller();
 	AddTitle(
@@ -831,9 +916,126 @@ void BuildNetworkCategory(SectionBuilder &builder) {
 		"Если Telegram заблокирован, включите там WebSocket.");
 }
 
+// --- Experimental ---
+
+[[nodiscard]] QString ExperimentalTitle() {
+	return ::Zengram::Enabled(Option::Experimental)
+		? Tr("Experimental", "Экспериментальное")
+		: u"ᚴᛞᚩᚹᛉ ᚣᚤᛔᛂᚦᚷ ᛅᚣᛜᛀ"_q;
+}
+
+// The section is there, but nobody can tell what is inside. The runes mean
+// nothing, and rows have no ids to keep them out of the settings search.
+void BuildClosedExperimental(SectionBuilder &builder) {
+	builder.addSkip(st::settingsPrivacySkip);
+	builder.addSubsectionTitle(rpl::single(u"ᚥᚻᚺᚤᚯ"_q));
+	const auto toggle = builder.addButton({
+		.title = rpl::single(u"ᚥᛃᚻᚣᛔᛄ ᚮᛈᛈᛅᛞᚣ ᛄᛅᚹᚣ"_q),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = rpl::single(false),
+	});
+	if (toggle) {
+		toggle->setToggleLocked(true);
+		toggle->setAttribute(Qt::WA_TransparentForMouseEvents);
+		toggle->setFocusPolicy(Qt::NoFocus);
+	}
+	builder.addSkip();
+	builder.addDividerText(rpl::single(
+		u"ᚲᚺᚩᛂᚧᛄᚳ ᛃᛔᛋ ᚫᚦᛅᛄᛈᚬ ᚷᚦᛃᛍᚤᛄᚣᛇ ᚭᚿᛋᛂᚻ ᛑᚴᚽᛅ ᛝᚽᚷᚳᚯᛒᚫ ᛌᛑᚯᚥᛄᚳ ᛁᚿᛘ ᚵᛎᚼᚲᛆᚤᚧᛀ ᚺᚪᛐᚵᚩ"_q));
+}
+
+void BuildExperimentalCategory(SectionBuilder &builder) {
+	if (!::Zengram::Enabled(Option::Experimental)) {
+		BuildClosedExperimental(builder);
+		return;
+	}
+	AddTitle(
+		builder,
+		"runes_title",
+		Tr("Runes", "Руны"),
+		{ u"runes"_q, u"cipher"_q, u"encrypt"_q, u"secret"_q },
+		true);
+	AddToggle(
+		builder,
+		"runes",
+		Option::Runes,
+		Tr("Send messages in runes", "Отправлять сообщения рунами"),
+		{ u"runes"_q, u"cipher"_q, u"encrypt"_q, u"lock"_q });
+	AddDivider(
+		builder,
+		"Adds a lock by the message field. With the lock closed, others see runes and Zengram shows the text. Right-click the lock to set a secret word. When this is off there is no lock, but runes from others are still readable.",
+		"Добавляет замочек у поля ввода. Замок закрыт: в других приложениях видны руны, в Zengram текст. Секретное слово: правой кнопкой по замку. Если выключить, замочка не будет, но чужие руны всё равно читаются.");
+
+	const auto controller = builder.controller();
+	AddTitle(
+		builder,
+		"human_read_title",
+		Tr("Human delay", "Человеческая задержка"),
+		{ u"ghost"_q, u"read"_q, u"delay"_q });
+	const auto humanRead = AddToggle(
+		builder,
+		"human_read",
+		Option::HumanRead,
+		Tr("Mark as read later", "Отмечать прочитанным не сразу"),
+		{ u"ghost"_q, u"read"_q, u"delay"_q, u"human"_q });
+	if (humanRead) {
+		// The delay is a part of ghost mode and does nothing without it.
+		humanRead->toggledChanges(
+		) | rpl::filter(rpl::mappers::_1) | rpl::on_next([=] {
+			::Zengram::SetEnabled(Option::GhostRead, true);
+		}, humanRead->lifetime());
+	}
+	builder.addButton({
+		.id = u"zengram/human_read_pace"_q,
+		.title = rpl::single(Tr("Pace", "Темп")),
+		.st = &st::settingsButtonNoIcon,
+		.label = ::Zengram::HumanReadPaceValue(
+		) | rpl::map(::Zengram::ReadPaceName),
+		.onClick = [=] {
+			controller->show(Box(::Zengram::DefaultPaceBox));
+		},
+		.keywords = { u"read"_q, u"delay"_q },
+	});
+	builder.addButton({
+		.id = u"zengram/human_read_night"_q,
+		.title = rpl::single(Tr("Night", "Ночь")),
+		.st = &st::settingsButtonNoIcon,
+		.label = ::Zengram::HumanReadNightLabel(),
+		.onClick = [=] {
+			controller->show(Box(HumanReadNightBox));
+		},
+		.keywords = { u"read"_q, u"night"_q },
+	});
+	AddToggle(
+		builder,
+		"human_read_online",
+		Option::HumanReadOnline,
+		Tr("Appear online for a moment", "Появляться в сети на пару секунд"),
+		{ u"ghost"_q, u"online"_q });
+	AddDivider(
+		builder,
+		"Works together with \"Don't read messages\". Others see your chats as read after a random time, and not at night. If you answer, a few seconds before the answer. The pace for one person is in the menu of the chat.",
+		"Работает вместе с «Не читать сообщения». Галочки появляются через случайное время, но не ночью. Если вы отвечаете, то за пару секунд до ответа. Темп для одного человека: в меню чата.");
+	AddTitle(
+		builder,
+		"voice_parts_title",
+		Tr("Voice messages", "Голосовые"),
+		{ u"voice"_q, u"part"_q, u"timecode"_q });
+	AddToggle(
+		builder,
+		"voice_parts",
+		Option::VoiceParts,
+		Tr("Reply to a part of a voice message", "Ответ на кусок голосового"),
+		{ u"voice"_q, u"part"_q, u"reply"_q, u"timecode"_q });
+	AddDivider(
+		builder,
+		"Right-click a voice message to choose the seconds.",
+		"Правой кнопкой по голосовому: выберите нужные секунды.");
+}
+
 // --- Sections ---
 
-#define ZENGRAM_CATEGORY(Name, Method, Icon, En, Ru) \
+#define ZENGRAM_SECTION(Name, Method, Icon, Title) \
 class Name : public Section<Name> { \
 public: \
 	Name( \
@@ -843,7 +1045,7 @@ public: \
 		setupContent(); \
 	} \
 	[[nodiscard]] rpl::producer<QString> title() override { \
-		return rpl::single(Tr(En, Ru)); \
+		return rpl::single(Title); \
 	} \
 private: \
 	void setupContent(); \
@@ -853,7 +1055,7 @@ const auto k##Name##Meta = BuildHelper({ \
 	.parentId = ZengramSettings::Id(), \
 	.title = &tr::lng_settings_section_zengram, \
 	.icon = &st::Icon, \
-	.customTitle = [] { return Tr(En, Ru); }, \
+	.customTitle = [] { return Title; }, \
 }, [](SectionBuilder &builder) { \
 	Method(builder); \
 }); \
@@ -862,6 +1064,9 @@ void Name::setupContent() { \
 	build(content, k##Name##Meta.build); \
 	Ui::ResizeFitChild(this, content); \
 }
+
+#define ZENGRAM_CATEGORY(Name, Method, Icon, En, Ru) \
+	ZENGRAM_SECTION(Name, Method, Icon, Tr(En, Ru))
 
 class ZengramSettings : public Section<ZengramSettings> {
 public:
@@ -924,8 +1129,14 @@ ZENGRAM_CATEGORY(
 	menuIconNetwork,
 	"Network",
 	"Сеть")
+ZENGRAM_SECTION(
+	ExperimentalCategory,
+	BuildExperimentalCategory,
+	menuIconExperimental,
+	ExperimentalTitle())
 
 #undef ZENGRAM_CATEGORY
+#undef ZENGRAM_SECTION
 
 void BuildZengramSectionContent(SectionBuilder &builder) {
 	builder.addSkip(st::settingsPrivacySkip);
@@ -968,6 +1179,11 @@ void BuildZengramSectionContent(SectionBuilder &builder) {
 		"Аккаунты и данные",
 		st::menuIconStorage);
 	add(NetworkCategory::Id(), "Network", "Сеть", st::menuIconNetwork);
+	builder.addSectionButton({
+		.title = rpl::single(ExperimentalTitle()),
+		.targetSection = ExperimentalCategory::Id(),
+		.icon = { &st::menuIconExperimental },
+	});
 	builder.addSkip();
 	builder.addDividerText(rpl::single(Tr(
 		"Zengram settings are common to all accounts.",

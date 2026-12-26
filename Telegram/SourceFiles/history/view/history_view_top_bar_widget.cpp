@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_peer_time.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
@@ -164,6 +165,9 @@ TopBarWidget::TopBarWidget(
 		Zengram::Option::HideCallButtons
 	) | rpl::skip(1) | rpl::on_next([=] {
 		updateControlsVisibility();
+	}, lifetime());
+	Zengram::PeerTimeUpdates(&session()) | rpl::on_next([=] {
+		update();
 	}, lifetime());
 	_menuToggle->addClickHandler([=](auto) { showPeerMenu(); });
 	_menuToggle->setAcceptBoth(true, true);
@@ -704,6 +708,15 @@ void TopBarWidget::paintTopBar(QPainter &p) {
 			namewidth -= skip + st::dialogsChatTypeSkip;
 		}
 		const auto history = _activeChat.key.history();
+		const auto localTime = Zengram::PeerTimeText(namePeer);
+		const auto localTimeSkip = st::dialogsTextFont->spacew * 2;
+		const auto localTimeFull = localTime.isEmpty()
+			? 0
+			: (localTimeSkip + st::dialogsTextFont->width(localTime));
+		const auto localTimeWidth = (localTimeFull * 2 < namewidth)
+			? localTimeFull
+			: 0;
+		namewidth -= localTimeWidth;
 		const auto badgeWidth = _titleBadge.drawGetWidth(p, {
 			.peer = namePeer,
 			.rectForName = QRect(
@@ -737,6 +750,20 @@ void TopBarWidget::paintTopBar(QPainter &p) {
 		});
 
 		p.setFont(st::dialogsTextFont);
+		if (localTimeWidth) {
+			p.setPen(st::historyStatusFg);
+			Ui::DrawTextLeft(
+				p,
+				(nameleft
+					+ std::min(_title.maxWidth(), namewidth)
+					+ badgeWidth
+					+ localTimeSkip),
+				(nametop
+					+ st::msgNameStyle.font->ascent
+					- st::dialogsTextFont->ascent),
+				width(),
+				localTime);
+		}
 		if (!paintConnectingState(p, statusleft, statustop, width())
 			&& !paintSendAction(
 				p,

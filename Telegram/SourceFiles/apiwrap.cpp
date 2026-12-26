@@ -120,9 +120,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_lock_widgets.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_ghost.h"
+#include "zengram/zengram_read_delay.h"
 #include "zengram/zengram_send.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_links.h"
+#include "zengram/zengram_runes.h"
 
 namespace {
 
@@ -155,7 +157,8 @@ using UpdatedFileReferences = Data::UpdatedFileReferences;
 			history->peer->id,
 			topicRootId,
 			monoforumPeerId)
-		|| (cloudDraft && cloudDraft->hasRichMessage()));
+		|| (cloudDraft && cloudDraft->hasRichMessage())
+		|| Zengram::RunesOn(history->peer));
 }
 
 [[nodiscard]] EntitiesInText PartEntities(
@@ -204,6 +207,7 @@ void ShowChannelsLimitBox(not_null<PeerData*> peer) {
 	options.groupEphemeralFileReply = (peer->isChat() || peer->isMegagroup())
 		&& peer->session().ephemeralMessages().isEphemeralBotReply(
 			action.replyTo.messageId);
+	options.runes = Zengram::RunesForSending(peer, options);
 	return FileLoadTo(
 		peer->id,
 		options,
@@ -2622,6 +2626,9 @@ mtpRequestId ApiWrap::savePreparedDraftToCloud(
 	const auto history = thread->owningHistory();
 	const auto topicRootId = thread->topicRootId();
 	const auto monoforumPeerId = thread->monoforumPeerId();
+	if (Zengram::RunesOn(history->peer)) {
+		return 0;
+	}
 	struct Callbacks {
 		Fn<void()> done;
 		Fn<void(const MTP::Error &)> fail;
@@ -4654,6 +4661,10 @@ void ApiWrap::editMedia(
 	const auto existing = to.replaceMediaOf
 		? session().data().message(action.history->peer, to.replaceMediaOf)
 		: nullptr;
+	if (existing && Zengram::RunesEditTooLong(existing, caption)) {
+		Zengram::ShowRunesTooLong();
+		return;
+	}
 	if (existing && existing->computeSuggestionActions()
 		== SuggestionActions::AcceptAndDecline) {
 		to.replyTo.messageId = {
@@ -4722,10 +4733,18 @@ void ApiWrap::sendFiles(
 	if (album) {
 		album->options = to.options;
 	}
+	auto longCaptions = std::vector<TextWithTags>();
 	auto tasks = std::vector<std::unique_ptr<Task>>();
 	tasks.reserve(list.files.size());
 	for (auto &file : list.files) {
 		Zengram::CleanLinks(file.caption);
+		auto longCaption = Zengram::TakeLongRunesCaption(
+			action.history->peer,
+			action.options,
+			file.caption);
+		if (!longCaption.text.isEmpty()) {
+			longCaptions.push_back(std::move(longCaption));
+		}
 		const auto uploadWithType = !album
 			? type
 			: (file.type == Ui::PreparedFile::Type::Photo
@@ -4770,6 +4789,7 @@ void ApiWrap::sendFiles(
 		}
 	}
 	_fileLoader->addTasks(std::move(tasks));
+	Zengram::SendLongRunesCaptions(action, std::move(longCaptions));
 }
 
 void ApiWrap::sendFile(
@@ -4843,6 +4863,7 @@ void ApiWrap::sendShortcutMessages(
 		BusinessShortcutId id) {
 	auto ids = QVector<MTPint>();
 	auto randomIds = QVector<MTPlong>();
+	Zengram::ReadBeforeReply(_session->data().history(peer));
 	request(MTPmessages_SendQuickReplyMessages(
 		peer->input(),
 		MTP_int(id),
@@ -4854,6 +4875,19 @@ void ApiWrap::sendShortcutMessages(
 	}).send();
 }
 
+void ApiWrap::sendRichMessageInRunes(
+		const Iv::RichPage &page,
+		const SendAction &action) {
+	// Only the text can be written in runes.
+	const auto text = Iv::FlattenRichPageToSimpleText(page);
+	auto message = MessageToSend(action);
+	message.textWithTags = {
+		text.text,
+		TextUtilities::ConvertEntitiesToTextTags(text.entities),
+	};
+	sendMessage(std::move(message));
+}
+
 void ApiWrap::sendRichMessage(
 		std::shared_ptr<const Iv::RichPage> page,
 		const TextWithEntities &summary,
@@ -4861,6 +4895,10 @@ void ApiWrap::sendRichMessage(
 		SendAction action) {
 	Expects(page != nullptr);
 
+	if (Zengram::RunesForSending(action.history->peer, action.options)) {
+		sendRichMessageInRunes(*page, action);
+		return;
+	}
 	Zengram::ApplyGhostSchedule(action.options, action.history->peer, false);
 
 	const auto history = action.history;
@@ -4925,11 +4963,18 @@ void ApiWrap::sendRichMessage(
 		ReopenRefused reopenRefused) {
 	Expects(item->history() == action.history);
 
+	const auto fullPage = item->fullRichPage();
+	const auto submittedPage = fullPage ? fullPage : item->richPage();
+	if (submittedPage
+		&& Zengram::RunesForSending(item->history()->peer, action.options)) {
+		sendRichMessageInRunes(*submittedPage, action);
+		item->destroy();
+		return;
+	}
+
 	action.generateLocal = true;
 	sendAction(action);
 
-	const auto fullPage = item->fullRichPage();
-	const auto submittedPage = fullPage ? fullPage : item->richPage();
 	const auto submittedSummary = item->originalText();
 	const auto history = item->history();
 	const auto peer = history->peer;
@@ -5150,6 +5195,12 @@ void ApiWrap::sendMessage(
 	Zengram::ApplyGhostSchedule(message.action.options, peer, false);
 	Zengram::CleanLinks(message.textWithTags);
 	message.webPage.url = Zengram::CleanLink(message.webPage.url);
+	const auto runes = !commandOnly
+		&& Zengram::RunesForSending(peer, message.action.options);
+	if (runes) {
+		// The server must not learn even the links.
+		message.webPage = { .removed = true };
+	}
 	const auto &textWithTags = message.textWithTags;
 	const auto finish = std::make_shared<Fn<void(bool)>>(std::move(finished));
 	const auto report = [=](bool sent) {
@@ -5207,7 +5258,7 @@ void ApiWrap::sendMessage(
 	const auto messageLengthLimit = Data::PremiumLimits(
 		&history->session()
 	).messageLengthCurrent();
-	const auto original = (left.text.size() > messageLengthLimit
+	const auto original = ((runes || left.text.size() > messageLengthLimit)
 		&& !left.entities.empty())
 		? left
 		: tr::marked();
@@ -5218,7 +5269,12 @@ void ApiWrap::sendMessage(
 		&& (message.webPage.cloudLink != CloudLink::Pending);
 	const auto webPageDraft = message.webPage;
 	auto isFirst = true;
-	while (TextUtilities::CutPart(sending, left, messageLengthLimit)
+	const auto partLimit = [&] {
+		return runes
+			? Zengram::RunesPartLimit(peer, left, messageLengthLimit)
+			: messageLengthLimit;
+	};
+	while (TextUtilities::CutPart(sending, left, partLimit())
 		|| (isFirst && exactWebPage)) {
 		TextUtilities::Trim(left);
 		const auto isLast = left.empty();
@@ -5240,6 +5296,12 @@ void ApiWrap::sendMessage(
 				position));
 			sending.entities = PartEntities(original, start, length);
 			position = start + length;
+		}
+		if (runes) {
+			if (sending.text.isEmpty()) {
+				break; // Nothing could be cut from what is left.
+			}
+			sending = Zengram::ToRunes(peer, sending, messageLengthLimit);
 		}
 
 		_session->data().registerMessageRandomId(randomId, newId);
@@ -5406,7 +5468,7 @@ void ApiWrap::sendMessage(
 						&& Data::DraftIsNull(history->draft(key))
 						&& Data::DraftIsNull(cloud)) {
 						const auto text = PreventInlineBotQuery(
-							failed->originalText());
+							failed->readableText());
 						auto draft = Data::Draft();
 						draft.textWithTags = {
 							text.text,

@@ -2331,7 +2331,8 @@ ShareBox::SubmitCallback ShareBox::DefaultForwardCallback(
 						}
 						finish(true);
 					},
-					requestFail);
+					requestFail,
+					{ .scheduled = scheduled });
 			}
 		}
 	};

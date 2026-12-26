@@ -76,6 +76,7 @@ enum class Command {
 	ShowRichEditor,
 	ToggleWebPagePreview,
 	StashMessage,
+	ZengramFixLayout,
 
 	RecordVoice,
 	RecordRound,

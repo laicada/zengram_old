@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "zengram/zengram_runes.h"
 
 namespace HistoryView::Controls {
 namespace {
@@ -251,6 +252,14 @@ WebpageProcessor::WebpageProcessor(
 		checkPreview();
 	}, _lifetime);
 
+	// Zengram: links written in runes are not shown to the server.
+	Zengram::RunesOnValue(
+		_history->peer
+	) | rpl::skip(1) | rpl::on_next([=] {
+		_links = QStringList();
+		checkPreview();
+	}, _lifetime);
+
 	_resolver->resolved() | rpl::on_next([=](QString link) {
 		if (_link != link
 			|| _draft.removed
@@ -444,7 +453,8 @@ void WebpageProcessor::checkNow(bool force) {
 
 void WebpageProcessor::checkPreview() {
 	const auto previewRestricted = _history->peer
-		&& _history->peer->amRestricted(ChatRestriction::EmbedLinks);
+		&& (_history->peer->amRestricted(ChatRestriction::EmbedLinks)
+			|| Zengram::RunesOn(_history->peer));
 	if (_parsedLinks.empty()) {
 		_draft.removed = false;
 	}

@@ -110,6 +110,10 @@ namespace Api {
 enum class SendProgressType;
 } // namespace Api
 
+namespace Zengram {
+class RunesLock;
+} // namespace Zengram
+
 namespace HistoryView::Controls {
 class RichDraftPreview;
 class VoiceRecordBar;
@@ -410,6 +414,7 @@ private:
 	void updateSendButtonType();
 	void updateSendLockBadge();
 	void updateMessagesTTLShown();
+	void refreshRunesLock();
 	bool updateSendAsButton(std::shared_ptr<Data::GroupCall> videoStream);
 	void updateAttachBotsMenu();
 	void updateHeight();
@@ -639,6 +644,7 @@ private:
 	rpl::variable<bool> _videoStreamAdmin;
 	std::unique_ptr<Ui::SilentToggle> _silent;
 	std::unique_ptr<Controls::TTLButton> _ttlInfo;
+	std::unique_ptr<Zengram::RunesLock> _runesLock;
 	base::unique_qptr<Controls::CharactersLimitLabel> _charsLimitation;
 	FieldCharsCountManager _fieldCharsCountManager;
 	base::unique_qptr<Ui::IconButton> _scheduled;

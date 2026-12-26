@@ -83,6 +83,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_ghost.h"
+#include "zengram/zengram_read_delay.h"
 #include "zengram/zengram_settings.h"
 
 namespace Api {
@@ -1515,6 +1516,7 @@ void Updates::applyUpdateNoPtsCheck(const MTPUpdate &update) {
 				});
 			} else {
 				const auto folderId = d.vfolder_id().value_or_empty();
+				Zengram::ReadWithoutDelay(history, d.vmax_id().v);
 				history->applyInboxReadUpdate(
 					folderId,
 					d.vmax_id().v,
@@ -2016,6 +2018,7 @@ void Updates::feedUpdate(const MTPUpdate &update) {
 		const auto &d = update.c_updateReadChannelInbox();
 		const auto peer = peerFromChannel(d.vchannel_id().v);
 		if (const auto history = session().data().historyLoaded(peer)) {
+			Zengram::ReadWithoutDelay(history, d.vmax_id().v);
 			history->applyInboxReadUpdate(
 				d.vfolder_id().value_or_empty(),
 				d.vmax_id().v,

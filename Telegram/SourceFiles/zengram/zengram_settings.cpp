@@ -75,6 +75,15 @@ constexpr auto kOptions = std::array{
 	OptionInfo{ Option::ExactCounts, "exact_counts", false },
 	OptionInfo{ Option::ClearFileNames, "clear_file_names", false },
 	OptionInfo{ Option::ShowRegistration, "show_registration", false },
+	OptionInfo{ Option::Runes, "runes", false },
+	OptionInfo{ Option::HumanRead, "human_read", false },
+	OptionInfo{ Option::HumanReadOnline, "human_read_online", true },
+	OptionInfo{ Option::VoiceParts, "voice_parts", false },
+	OptionInfo{ Option::Experimental, "experimental", true },
+	OptionInfo{ Option::FixLayout, "fix_layout", false },
+	OptionInfo{ Option::CopyCode, "copy_code", false },
+	OptionInfo{ Option::HideServiceNoise, "hide_service_noise", false },
+	OptionInfo{ Option::PeerTime, "peer_time", false },
 	OptionInfo{ Option::AutoUpdate, "auto_update", true },
 };
 
@@ -96,6 +105,9 @@ struct State {
 	base::flat_map<Option, std::unique_ptr<rpl::variable<bool>>> values;
 	rpl::variable<int> quietFrom = kDefaultQuietFrom;
 	rpl::variable<int> quietTo = kDefaultQuietTo;
+	rpl::variable<int> nightFrom = kDefaultQuietFrom;
+	rpl::variable<int> nightTill = kDefaultQuietTo;
+	rpl::variable<ReadPace> humanReadPace = ReadPace::Normal;
 	rpl::variable<QString> keywords;
 	QStringList keywordsList;
 	QString translateTo;
@@ -143,6 +155,13 @@ void Load(State &state) {
 	};
 	state.quietFrom = minutes("quiet_from", kDefaultQuietFrom);
 	state.quietTo = minutes("quiet_to", kDefaultQuietTo);
+	state.nightFrom = minutes("human_read_night_from", kDefaultQuietFrom);
+	state.nightTill = minutes("human_read_night_to", kDefaultQuietTo);
+	const auto pace = ReadPaceFromKey(
+		object.value(u"human_read_pace"_q).toString());
+	if (pace && *pace != ReadPace::AtOnce && *pace != ReadPace::Never) {
+		state.humanReadPace = *pace;
+	}
 	state.keywords = object.value(u"keywords"_q).toString();
 	ParseKeywords(state);
 	state.translateTo = object.value(u"translate_to"_q).toString();
@@ -172,6 +191,13 @@ void Save() {
 	}
 	object.insert(u"quiet_from"_q, Loaded().quietFrom.current());
 	object.insert(u"quiet_to"_q, Loaded().quietTo.current());
+	object.insert(
+		u"human_read_night_from"_q,
+		Loaded().nightFrom.current());
+	object.insert(u"human_read_night_to"_q, Loaded().nightTill.current());
+	object.insert(
+		u"human_read_pace"_q,
+		ReadPaceKey(Loaded().humanReadPace.current()));
 	object.insert(u"keywords"_q, Loaded().keywords.current());
 	object.insert(u"translate_to"_q, Loaded().translateTo);
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
@@ -180,6 +206,17 @@ void Save() {
 		file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
 		file.commit();
 	}
+}
+
+[[nodiscard]] rpl::producer<QString> SpanLabel(
+		rpl::producer<int> from,
+		rpl::producer<int> to) {
+	return rpl::combine(
+		std::move(from),
+		std::move(to)
+	) | rpl::map([](int from, int to) {
+		return FormatMinutes(from) + QString::fromUtf8(" – ") + FormatMinutes(to);
+	});
 }
 
 struct Usage {
@@ -353,7 +390,8 @@ void StartApp() {
 	// These change what is laid out in messages: create their views again.
 	rpl::merge(
 		EnabledValue(Option::ShowSeconds) | rpl::skip(1),
-		EnabledValue(Option::ExactCounts) | rpl::skip(1)
+		EnabledValue(Option::ExactCounts) | rpl::skip(1),
+		EnabledValue(Option::HideServiceNoise) | rpl::skip(1)
 	) | rpl::on_next([] {
 		for (const auto &[index, account] : Core::App().domain().accounts()) {
 			if (const auto session = account->maybeSession()) {
@@ -440,6 +478,36 @@ void SetQuietHours(int from, int to) {
 	Save();
 }
 
+ReadPace HumanReadPace() {
+	return Loaded().humanReadPace.current();
+}
+
+void SetHumanReadPace(ReadPace pace) {
+	Loaded().humanReadPace = pace;
+	Save();
+}
+
+rpl::producer<ReadPace> HumanReadPaceValue() {
+	return Loaded().humanReadPace.value();
+}
+
+NightSpan HumanReadNight() {
+	const auto &state = Loaded();
+	return { state.nightFrom.current(), state.nightTill.current() };
+}
+
+void SetHumanReadNight(NightSpan night) {
+	auto &state = Loaded();
+	state.nightFrom = night.from;
+	state.nightTill = night.till;
+	Save();
+}
+
+rpl::producer<QString> HumanReadNightLabel() {
+	auto &state = Loaded();
+	return SpanLabel(state.nightFrom.value(), state.nightTill.value());
+}
+
 QString TranslateTo() {
 	return Loaded().translateTo;
 }
@@ -480,12 +548,7 @@ std::optional<KeywordMatch> FindKeyword(const QString &text) {
 
 rpl::producer<QString> QuietHoursLabel() {
 	auto &state = Loaded();
-	return rpl::combine(
-		state.quietFrom.value(),
-		state.quietTo.value()
-	) | rpl::map([](int from, int to) {
-		return FormatMinutes(from) + QString::fromUtf8(" – ") + FormatMinutes(to);
-	});
+	return SpanLabel(state.quietFrom.value(), state.quietTo.value());
 }
 
 bool QuietNow() {

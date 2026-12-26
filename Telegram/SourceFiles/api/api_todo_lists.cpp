@@ -97,7 +97,7 @@ void TodoLists::create(
 		if (const auto onstack = fail) {
 			onstack(error.type());
 		}
-	});
+	}, { .scheduled = action.options.scheduled });
 }
 
 void TodoLists::edit(

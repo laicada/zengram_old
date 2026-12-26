@@ -220,7 +220,8 @@ namespace Media::Stories {
 						const MTP::Response &response) {
 					api->sendMessageFail(error, threadPeer, randomId);
 					done();
-				});
+				},
+				{ .scheduled = scheduled });
 			++state->requests;
 		}
 	};

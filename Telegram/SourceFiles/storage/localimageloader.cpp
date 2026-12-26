@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "zengram/zengram_metadata.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_runes.h"
 
 #include "api/api_sending.h"
 #include "api/api_text_entities.h"
@@ -27,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "editor/video/video_editor_common.h"
 #include "history/history.h"
 #include "history/history_item.h"
+#include "history/history_item_components.h"
 #include "lang/lang_keys.h"
 #include "lottie/lottie_animation.h"
 #include "main/main_session.h"
@@ -429,8 +431,14 @@ void SendingAlbum::removeItem(not_null<HistoryItem*> item) {
 			// We don't need to finishEdition() here, because the whole
 			// album will be rebuilt after one item was removed from it.
 			auto firstCaption = first->originalText();
+			const auto runes = first->Has<HistoryMessageRunes>()
+				|| item->Has<HistoryMessageRunes>();
 			first->setText(firstCaption.text.isEmpty()
 				? std::move(caption)
+				: caption.text.isEmpty()
+				? std::move(firstCaption)
+				: runes
+				? Zengram::JoinRunesCaptions(first, item)
 				: firstCaption.append('\n').append(std::move(caption)));
 			refreshMediaCaption(first);
 		}

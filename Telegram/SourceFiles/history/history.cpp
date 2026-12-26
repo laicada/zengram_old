@@ -80,6 +80,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h" // remove when History::paintUserpic accepts QPainter
 #include "window/notifications_manager.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_details.h"
 #include "zengram/zengram_hidden_chats.h"
 
 #include "styles/style_dialogs.h"
@@ -2778,7 +2779,15 @@ void History::getNextScrollTopItem(HistoryBlock *block, int32 i) {
 
 void History::addUnreadBar() {
 	if (!_unreadBarView && _firstUnreadView && unreadCount()) {
-		_unreadBarView = _firstUnreadView;
+		// Zengram: no bar above hidden service messages.
+		auto view = _firstUnreadView;
+		while (view && Zengram::IsServiceNoise(view->data())) {
+			view = view->nextInBlocks();
+		}
+		if (!view) {
+			return;
+		}
+		_unreadBarView = view;
 		_unreadBarView->createUnreadBar(tr::lng_unread_bar_some());
 	}
 }

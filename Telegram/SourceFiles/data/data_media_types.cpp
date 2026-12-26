@@ -839,7 +839,7 @@ ItemPreview Media::toGroupPreview(
 			if (single.loadingContext.has_value()) {
 				loadingContext.push_back(std::move(single.loadingContext));
 			}
-			const auto original = item->originalText();
+			const auto original = item->readableText();
 			if (!original.text.isEmpty()) {
 				if (result.text.text.isEmpty()) {
 					result.text = original;
@@ -941,7 +941,7 @@ TextWithEntities MediaPhoto::notificationText() const {
 		(ttl
 			? tr::lng_in_dlg_photo_ttl
 			: tr::lng_in_dlg_photo)(tr::now),
-		ttl ? TextWithEntities() : parent()->originalText());
+		ttl ? TextWithEntities() : parent()->readableText());
 }
 
 ItemPreview MediaPhoto::toPreview(ToPreviewOptions options) const {
@@ -987,7 +987,7 @@ ItemPreview MediaPhoto::toPreview(ToPreviewOptions options) const {
 		? TextWithEntities()
 		: Dialogs::Ui::DialogsPreviewText(options.translated
 			? parent()->translatedText()
-			: parent()->originalText());
+			: parent()->readableText());
 	const auto hasMiniImages = !images.empty();
 	return {
 		.text = WithCaptionNotificationText(type, caption, hasMiniImages),
@@ -1312,7 +1312,7 @@ ItemPreview MediaFile::toPreview(ToPreviewOptions options) const {
 		? TextWithEntities()
 		: Dialogs::Ui::DialogsPreviewText(options.translated
 			? parent()->translatedText()
-			: parent()->originalText());
+			: parent()->readableText());
 	const auto hasMiniImages = !images.empty();
 	return {
 		.text = WithCaptionNotificationText(type, caption, hasMiniImages),
@@ -1355,7 +1355,7 @@ TextWithEntities MediaFile::notificationText() const {
 	}();
 	return WithCaptionNotificationText(
 		type,
-		ttlSeconds() ? TextWithEntities() : parent()->originalText());
+		ttlSeconds() ? TextWithEntities() : parent()->readableText());
 }
 
 QString MediaFile::pinnedTextSubstring() const {
@@ -1715,7 +1715,7 @@ ItemPreview MediaContact::toPreview(ToPreviewOptions options) const {
 		? tr::marked()
 		: Dialogs::Ui::DialogsPreviewText(options.translated
 			? parent()->translatedText()
-			: parent()->originalText());
+			: parent()->readableText());
 	const auto text = WithCaptionNotificationText(
 		tr::lng_in_dlg_contact(tr::now),
 		caption);
@@ -1729,7 +1729,7 @@ ItemPreview MediaContact::toPreview(ToPreviewOptions options) const {
 TextWithEntities MediaContact::notificationText() const {
 	return WithCaptionNotificationText(
 		tr::lng_in_dlg_contact(tr::now),
-		parent()->originalText());
+		parent()->readableText());
 }
 
 QString MediaContact::pinnedTextSubstring() const {
@@ -2096,7 +2096,7 @@ ItemPreview MediaWebPage::toPreview(ToPreviewOptions options) const {
 			? TextWithEntities()
 			: options.translated
 			? parent()->translatedText()
-			: parent()->originalText();
+			: parent()->readableText();
 		return text.empty() ? Ui::Text::Colorized(_page->url) : text;
 	}();
 	const auto pageTypeWithPreview = _page->type == WebPageType::Photo
@@ -2149,7 +2149,7 @@ ItemPreview MediaWebPage::toPreview(ToPreviewOptions options) const {
 }
 
 TextWithEntities MediaWebPage::notificationText() const {
-	return parent()->originalText();
+	return parent()->readableText();
 }
 
 QString MediaWebPage::pinnedTextSubstring() const {
@@ -2344,7 +2344,7 @@ TextWithEntities MediaInvoice::notificationText() const {
 			(IsFirstVideo(_invoice)
 				? tr::lng_in_dlg_video
 				: tr::lng_in_dlg_photo)(tr::now),
-			parent()->originalText());
+			parent()->readableText());
 	}
 	return { .text = _invoice.title };
 }
@@ -2422,7 +2422,7 @@ ItemPreview MediaInvoice::toPreview(ToPreviewOptions options) const {
 		? TextWithEntities()
 		: Dialogs::Ui::DialogsPreviewText(options.translated
 			? parent()->translatedText()
-			: parent()->originalText());
+			: parent()->readableText());
 	const auto hasMiniImages = !images.empty();
 	auto nice = Ui::Text::Colorized(Ui::CreditsEmojiSmall());
 	nice.append(WithCaptionNotificationText(type, caption, hasMiniImages));
@@ -2507,7 +2507,7 @@ ItemPreview MediaPoll::toPreview(ToPreviewOptions options) const {
 		? TextWithEntities()
 		: Dialogs::Ui::DialogsPreviewText(options.translated
 			? parent()->translatedText()
-			: parent()->originalText());
+			: parent()->readableText());
 	const auto type = Ui::Text::IconEmoji(
 		&st::dialogsMiniPollIcon
 	).append(_poll->question.text);
@@ -2600,7 +2600,7 @@ ItemPreview MediaTodoList::toPreview(ToPreviewOptions options) const {
 		? TextWithEntities()
 		: Dialogs::Ui::DialogsPreviewText(options.translated
 			? parent()->translatedText()
-			: parent()->originalText());
+			: parent()->readableText());
 	const auto type = Ui::Text::IconEmoji(
 		&st::dialogsMiniTodoListIcon
 	).append(_todolist->title);

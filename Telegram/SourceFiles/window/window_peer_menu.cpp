@@ -134,6 +134,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_temporary_join.h"
 #include "zengram/zengram_peers.h"
+#include "zengram/zengram_read_delay.h"
 #include "zengram/zengram_settings.h"
 
 #include "styles/style_boxes.h"
@@ -4056,6 +4057,7 @@ base::weak_qptr<Ui::BoxContent> ShowSendNowMessagesBox(
 					MTP_int(session->scheduledMessages().lookupId(item)));
 			}
 		}
+		Zengram::ReadBeforeReply(history);
 		session->api().request(MTPmessages_SendScheduledMessages(
 			history->peer->input(),
 			MTP_vector<MTPint>(ids)

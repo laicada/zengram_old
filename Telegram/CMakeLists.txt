@@ -2964,6 +2964,8 @@ PRIVATE
     window/themes/window_themes_generate_name.h
     zengram/zengram_account.cpp
     zengram/zengram_account.h
+    zengram/zengram_cities.cpp
+    zengram/zengram_cities.h
     zengram/zengram_cleanup.cpp
     zengram/zengram_cleanup.h
     zengram/zengram_details.cpp
@@ -2974,14 +2976,30 @@ PRIVATE
     zengram/zengram_hidden_chats.h
     zengram/zengram_history.cpp
     zengram/zengram_history.h
+    zengram/zengram_layout.cpp
+    zengram/zengram_layout.h
+    zengram/zengram_layout_text.cpp
+    zengram/zengram_layout_text.h
     zengram/zengram_links.cpp
     zengram/zengram_links.h
+    zengram/zengram_login_code.cpp
+    zengram/zengram_login_code.h
     zengram/zengram_look.cpp
     zengram/zengram_look.h
     zengram/zengram_palette.cpp
     zengram/zengram_palette.h
+    zengram/zengram_peer_time.cpp
+    zengram/zengram_peer_time.h
     zengram/zengram_peers.cpp
     zengram/zengram_peers.h
+    zengram/zengram_read_delay.cpp
+    zengram/zengram_read_delay.h
+    zengram/zengram_read_plan.cpp
+    zengram/zengram_read_plan.h
+    zengram/zengram_runes.cpp
+    zengram/zengram_runes.h
+    zengram/zengram_runes_codec.cpp
+    zengram/zengram_runes_codec.h
     zengram/zengram_screenshot.cpp
     zengram/zengram_screenshot.h
     zengram/zengram_ghost.cpp
@@ -3005,6 +3023,8 @@ PRIVATE
     zengram/zengram_updater.cpp
     zengram/zengram_updater.h
     zengram/zengram_version.h
+    zengram/zengram_voice_part.cpp
+    zengram/zengram_voice_part.h
     zengram/zengram_water.cpp
     zengram/zengram_water.h
     apiwrap.cpp

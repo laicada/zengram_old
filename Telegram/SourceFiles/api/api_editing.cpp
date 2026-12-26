@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "mtproto/mtproto_response.h"
 #include "ui/boxes/confirm_box.h"
+#include "zengram/zengram_runes.h"
 
 namespace Api {
 namespace {
@@ -310,10 +311,36 @@ mtpRequestId EditMessage(
 	const auto session = &item->history()->session();
 	const auto api = &session->api();
 
-	const auto text = textWithEntities.text;
+	// Zengram: the text is already in runes when only the date is changed.
+	const auto runes = Zengram::RunesForEditing(item)
+		&& (textWithEntities.text != item->originalText().text);
+	if (runes) {
+		if (Zengram::RunesEditTooLong(item, textWithEntities)) {
+			const auto requestId = mtpRequestId(-1);
+			crl::on_main(session, [=] {
+				const auto type = u"MESSAGE_TOO_LONG"_q;
+				if constexpr (ErrorWithId<FailCallback>) {
+					fail(type, requestId);
+				} else if constexpr (ErrorWithoutId<FailCallback>) {
+					fail(type);
+				} else if constexpr (WithoutCallback<FailCallback>) {
+					fail();
+				} else {
+					t_bad_callback(fail);
+				}
+				Zengram::ShowRunesTooLong();
+			});
+			return requestId;
+		}
+		webpage = { .removed = true };
+	}
+	const auto sending = runes
+		? Zengram::ToRunes(item->history()->peer, textWithEntities)
+		: textWithEntities;
+	const auto text = sending.text;
 	const auto sentEntities = EntitiesToMTP(
 		session,
-		textWithEntities.entities,
+		sending.entities,
 		ConvertOption::SkipLocal);
 	const auto media = item->media();
 
@@ -778,6 +805,14 @@ mtpRequestId EditRichMessage(
 	}
 	const auto session = &item->history()->session();
 	const auto api = &session->api();
+	// Zengram: there is no callback when only the date is changed.
+	if (fail && Zengram::RunesForEditing(item)) {
+		crl::on_main(session, [=] {
+			fail(u"RUNES_RICH_MESSAGE"_q, -1);
+			Zengram::ShowRunesNoRich();
+		});
+		return -1;
+	}
 	const auto sentEntities = MTPVector<MTPMessageEntity>();
 	const auto flags = ComputeEditMessageFlags(
 		item,

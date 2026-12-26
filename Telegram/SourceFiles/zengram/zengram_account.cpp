@@ -132,20 +132,45 @@ QString Text(
 	).toObject().value(key).toString();
 }
 
+std::vector<QString> Texts(
+		not_null<Main::Session*> session,
+		const QString &map) {
+	auto result = std::vector<QString>();
+	const auto object = Data(session).object.value(map).toObject();
+	for (const auto &value : object) {
+		result.push_back(value.toString());
+	}
+	return result;
+}
+
 void SetText(
 		not_null<Main::Session*> session,
 		const QString &map,
 		const QString &key,
 		const QString &value) {
+	SetTexts(session, map, { { key, value } });
+}
+
+void SetTexts(
+		not_null<Main::Session*> session,
+		const QString &map,
+		const base::flat_map<QString, QString> &values) {
 	auto &data = Data(session);
 	auto object = data.object.value(map).toObject();
-	if (object.value(key).toString() == value) {
-		return;
+	auto changed = false;
+	for (const auto &[key, value] : values) {
+		if (object.value(key).toString() == value) {
+			continue;
+		}
+		changed = true;
+		if (value.isEmpty()) {
+			object.remove(key);
+		} else {
+			object.insert(key, value);
+		}
 	}
-	if (value.isEmpty()) {
-		object.remove(key);
-	} else {
-		object.insert(key, value);
+	if (!changed) {
+		return;
 	}
 	data.object.insert(map, object);
 	Save(session, data);

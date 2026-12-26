@@ -256,6 +256,8 @@ private:
 	void refreshLang();
 	void updateReplyGeometry();
 	bool canReply() const;
+	[[nodiscard]] bool canCopyCode() const;
+	void setupCopyCode();
 	void replyResized();
 	void replyCancel();
 
@@ -303,6 +305,7 @@ private:
 	bool _fromScheduled = false;
 	object_ptr<Ui::IconButton> _close;
 	object_ptr<Ui::RoundButton> _reply;
+	object_ptr<Ui::RoundButton> _copyCode = { nullptr };
 	object_ptr<Background> _background = { nullptr };
 	object_ptr<Ui::InputField> _replyArea = { nullptr };
 	object_ptr<Ui::IconButton> _replySend = { nullptr };

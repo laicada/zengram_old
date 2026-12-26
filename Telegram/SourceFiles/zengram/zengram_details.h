@@ -65,6 +65,19 @@ void AddToBeginningAction(
 	not_null<Window::SessionController*> controller,
 	const Ui::Menu::MenuCallback &addAction);
 
+// "Joined", "left" and "pinned" in groups, except the ones about you.
+[[nodiscard]] bool IsMembersChange(
+	UserId self,
+	PeerId from,
+	const MTPMessageAction &action);
+[[nodiscard]] bool IsServiceNoise(not_null<const HistoryItem*> item);
+
+// The code for the "Copy code" button of a notification, empty if there is
+// none or the option is off.
+[[nodiscard]] QString NotificationCode(not_null<const HistoryItem*> item);
+[[nodiscard]] QString CopyCodeActionId();
+[[nodiscard]] QString CopyCodeText();
+
 // Empty when the option is off.
 [[nodiscard]] QString RegistrationText(not_null<UserData*> user);
 

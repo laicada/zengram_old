@@ -288,7 +288,7 @@ void Polls::create(
 		const auto expired = (error.code() == 400)
 			&& error.type().startsWith(u"FILE_REFERENCE_"_q);
 		fail(expired);
-	});
+	}, { .scheduled = action.options.scheduled });
 }
 
 void Polls::sendVotes(

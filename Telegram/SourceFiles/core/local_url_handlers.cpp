@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_instance.h"
 #include "wallet/wallet_panel.h"
 #include "wallet/wallet_ton_connect_link.h"
+#include "zengram/zengram_voice_part.h"
 #include "apiwrap.h"
 
 #include "styles/style_chat_helpers.h"
@@ -945,6 +946,9 @@ bool OpenMediaTimestamp(
 				time,
 				false,
 				true));
+		} else if (const auto till = match->captured(3).toInt()
+			; till > position && document->isVoiceMessage()) {
+			Zengram::PlayVoicePart(document, itemId, { position, till });
 		} else if (document->isSong() || document->isVoiceMessage()) {
 			session->local().setMediaLastPlaybackPosition(documentId, time);
 			Media::Player::instance()->play({ document, itemId });
@@ -2005,7 +2009,7 @@ const std::vector<LocalUrlHandler> &LocalUrlHandlers() {
 const std::vector<LocalUrlHandler> &InternalUrlHandlers() {
 	static auto Result = std::vector<LocalUrlHandler>{
 		{
-			u"^media_timestamp/?\\?base=([a-zA-Z0-9\\.\\_\\-]+)&t=(\\d+)(&|$)"_q,
+			u"^media_timestamp/?\\?base=([a-zA-Z0-9\\.\\_\\-]+)&t=(\\d+)(?:&till=(\\d+))?(&|$)"_q,
 			OpenMediaTimestamp
 		},
 		{

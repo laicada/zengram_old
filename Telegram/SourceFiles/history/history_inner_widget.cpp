@@ -138,6 +138,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_send.h"
 #include "zengram/zengram_links.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_runes.h"
+#include "zengram/zengram_voice_part.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_menu_icons.h"
@@ -3425,6 +3427,14 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 							_widget->insertTextAtCursor(cur.value_or(*t));
 						});
 				}
+				Zengram::AddVoicePartAction(
+					_menu,
+					item,
+					controller->uiShow(),
+					crl::guard(this, [=](QString text) {
+						_widget->replyToMessage({ .messageId = msgId });
+						_widget->insertTextAtCursor(text);
+					}));
 			}
 		}
 	};
@@ -3493,7 +3503,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					},
 					&st::menuIconCopy);
 			}
-			if (item && !Ui::SkipTranslate(selectedText.rich)) {
+			if (item
+				&& !item->Has<HistoryMessageRunes>()
+				&& !Ui::SkipTranslate(selectedText.rich)) {
 				const auto peer = item->history()->peer;
 				_menu->addAction(tr::lng_context_translate_selected({}), [=] {
 					_controller->show(Box(
@@ -3660,7 +3672,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					},
 					&st::menuIconCopy);
 			}
-			if (item && !Ui::SkipTranslate(selectedText.rich)) {
+			if (item
+				&& !item->Has<HistoryMessageRunes>()
+				&& !Ui::SkipTranslate(selectedText.rich)) {
 				const auto peer = item->history()->peer;
 				_menu->addAction(tr::lng_context_translate_selected({}), [=] {
 					const auto text = getSelectedText().rich;
@@ -3772,6 +3786,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					}
 					if ((!item->translation() || !_history->translatedTo())
 						&& (view->hasVisibleText() || mediaHasTextForCopy)
+						&& !item->Has<HistoryMessageRunes>()
 						&& item->computeUnavailableReason().isEmpty()) {
 						const auto peer = item->history()->peer;
 						const auto translate = mediaHasTextForCopy
@@ -3805,6 +3820,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					item,
 					controller->uiShow());
 				Zengram::AddRemindAction(_menu, item, controller->uiShow());
+				Zengram::AddRunesActions(_menu, item, controller->uiShow());
 				Zengram::AddHideSenderAction(_menu, item);
 				Zengram::AddMessageIdAction(_menu, item);
 			}

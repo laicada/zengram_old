@@ -5920,6 +5920,9 @@ MessagesBarData ChatWidget::listMessagesBar(
 		if (!readBoundaryLoaded) {
 			return {};
 		}
+		if (Zengram::IsServiceNoise(item)) {
+			continue; // Zengram: no bar above hidden service messages.
+		}
 		return {
 			.bar = {
 				.element = elements[i],

@@ -136,6 +136,10 @@ class SuggestOptionsBar;
 enum class SuggestMode;
 } // namespace HistoryView
 
+namespace Zengram {
+class RunesLock;
+} // namespace Zengram
+
 namespace HistoryView::Controls {
 class RecordLock;
 class VoiceRecordBar;
@@ -674,6 +678,7 @@ private:
 		int nowScrollTop);
 
 	void checkMessagesTTL();
+	void refreshRunesLock();
 	void setupGroupCallBar();
 	void setupRequestsBar();
 
@@ -997,6 +1002,7 @@ private:
 	object_ptr<Ui::SilentToggle> _silent = { nullptr };
 	object_ptr<Ui::IconButton> _scheduled = { nullptr };
 	std::unique_ptr<HistoryView::Controls::TTLButton> _ttlInfo;
+	std::unique_ptr<Zengram::RunesLock> _runesLock;
 	const std::unique_ptr<VoiceRecordBar> _voiceRecordBar;
 	const std::unique_ptr<ForwardPanel> _forwardPanel;
 	std::unique_ptr<HistoryView::ComposeSearch> _composeSearch;

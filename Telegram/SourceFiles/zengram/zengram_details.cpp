@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/stickers/data_stickers.h"
 #include "history/history.h"
 #include "history/history_item.h"
+#include "history/history_item_components.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "ui/boxes/confirm_box.h"
@@ -24,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_login_code.h"
 
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
@@ -306,6 +308,63 @@ QString RegistrationText(not_null<UserData*> user) {
 	return title
 		+ QString::fromUtf8("≈ ")
 		+ EstimateRegistration(int64(peerToUser(user->id).bare));
+}
+
+bool IsMembersChange(
+		UserId self,
+		PeerId from,
+		const MTPMessageAction &action) {
+	const auto fromSelf = (from == peerFromUser(self));
+	return action.match([&](const MTPDmessageActionChatAddUser &data) {
+		return !ranges::contains(data.vusers().v, self, [](const auto &id) {
+			return UserId(id);
+		});
+	}, [&](const MTPDmessageActionChatDeleteUser &data) {
+		return (UserId(data.vuser_id()) != self);
+	}, [&](const MTPDmessageActionChatJoinedByLink &) {
+		return !fromSelf;
+	}, [&](const MTPDmessageActionChatJoinedByRequest &) {
+		return !fromSelf;
+	}, [&](const MTPDmessageActionChatJoinedViaCommunity &) {
+		return !fromSelf;
+	}, [](const auto &) {
+		return false;
+	});
+}
+
+bool IsServiceNoise(not_null<const HistoryItem*> item) {
+	if (!item->isService() || !Enabled(Option::HideServiceNoise)) {
+		return false;
+	}
+	const auto peer = item->history()->peer;
+	if (!peer->isChat() && !peer->isMegagroup()) {
+		return false;
+	} else if (item->Has<HistoryServicePinned>()) {
+		return true;
+	}
+	const auto data = item->Get<HistoryServiceData>();
+	return data && data->membersChange;
+}
+
+QString NotificationCode(not_null<const HistoryItem*> item) {
+	const auto peer = item->history()->peer;
+	if (!Enabled(Option::CopyCode)
+		|| item->out()
+		|| item->isService()
+		|| !peer->isUser()) {
+		return QString();
+	}
+	return FindLoginCode(
+		item->originalText().text,
+		peer->isNotificationsUser() || peer->isVerifyCodes());
+}
+
+QString CopyCodeActionId() {
+	return u"zengramCopyCode"_q;
+}
+
+QString CopyCodeText() {
+	return Tr("Copy code", "Скопировать код");
 }
 
 } // namespace Zengram

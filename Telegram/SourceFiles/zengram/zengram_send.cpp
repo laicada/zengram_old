@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/menu/menu_separator.h"
 #include "ui/widgets/popup_menu.h"
 #include "window/window_controller.h"
+#include "zengram/zengram_read_delay.h"
 #include "zengram/zengram_settings.h"
 
 #include "styles/style_menu_icons.h"
@@ -40,6 +41,9 @@ struct Pending {
 	PeerId peerId = 0;
 	std::vector<FullMsgId> items;
 	HeldSend held;
+
+	// Not zero when only the human delay of ghost mode holds the message.
+	crl::time readHoldTill = 0;
 };
 
 struct State {
@@ -118,6 +122,9 @@ void SendTaken(Pending &&pending) {
 			};
 		}
 	}
+	if (const auto history = session->data().historyLoaded(pending.peerId)) {
+		ReadBeforeReply(history);
+	}
 	++Instance().unanswered;
 	pending.held.send(replyTo);
 }
@@ -167,10 +174,10 @@ void CancelAll() {
 	HideToastIfDone();
 }
 
-[[nodiscard]] bool ShouldHold(
+[[nodiscard]] bool CanHold(
 		not_null<History*> history,
 		const SendItems &items) {
-	if (!Enabled(Option::UndoSend) || Core::Quitting()) {
+	if (Core::Quitting()) {
 		return false;
 	} else if (items.ids.empty()) {
 		return items.withoutItems;
@@ -180,6 +187,33 @@ void CancelAll() {
 		&& !item->isBusinessShortcut()
 		&& (!item->isScheduled()
 			|| item->date() <= base::unixtime::now() + kHoldScheduledTill);
+}
+
+// Zero if the message is sent right away or is not known.
+[[nodiscard]] TimeId ScheduledDate(
+		not_null<History*> history,
+		const SendItems &items) {
+	const auto item = items.ids.empty()
+		? nullptr
+		: history->owner().message(items.ids.front());
+	return item
+		? (item->isScheduled() ? item->date() : 0)
+		: items.scheduled;
+}
+
+// Sends all the messages of the chat in their order, if this one is not
+// cancelled yet.
+void FireWithOthers(uint64 id) {
+	const auto &pending = Instance().pending;
+	const auto i = ranges::find(pending, id, &Pending::id);
+	const auto session = (i != end(pending)) ? i->session.get() : nullptr;
+	const auto history = session
+		? session->data().historyLoaded(i->peerId)
+		: nullptr;
+	if (history) {
+		FireAll(history);
+		HideToastIfDone();
+	}
 }
 
 void ShowUndoToast() {
@@ -236,12 +270,43 @@ bool DelaySend(
 			items.ids.push_back(id);
 		}
 	}
+	const auto scheduled = ScheduledDate(history, items);
+	const auto sentLater = scheduled
+		&& (scheduled > base::unixtime::now() + kHoldScheduledTill);
+	const auto hold = sentLater ? 0 : HoldForRead(history);
+	if (sentLater) {
+		ReadBeforeScheduled(history, scheduled);
+	}
+	const auto undo = Enabled(Option::UndoSend);
+	const auto last = ranges::find_if(
+		ranges::views::reverse(state.pending),
+		[&](const Pending &pending) {
+			return (pending.session.get() == session)
+				&& (pending.peerId == history->peer->id)
+				&& pending.readHoldTill;
+		});
+	const auto now = crl::now();
+
+	// Later messages wait for those that are already held, and the server
+	// itself holds the messages that are sent through the schedule.
+	const auto readHoldTill = (undo || scheduled)
+		? 0
+		: (last != ranges::end(ranges::views::reverse(state.pending)))
+		? std::max(last->readHoldTill, now + 1)
+		: hold
+		? (now + hold)
+		: 0;
+
 	// The same message may be sent again after a file reference refresh.
-	if (!ShouldHold(history, items)
+	if ((!undo && !readHoldTill)
+		|| !CanHold(history, items)
 		|| (!items.ids.empty()
 			&& !state.delayed.emplace(
 				session->uniqueId(),
 				items.ids.front()).second)) {
+		if (!sentLater) {
+			ReadBeforeReply(history);
+		}
 		FireAll(history);
 		return false;
 	}
@@ -258,7 +323,23 @@ bool DelaySend(
 		.peerId = history->peer->id,
 		.items = std::move(items.ids),
 		.held = std::move(held),
+		.readHoldTill = readHoldTill,
 	});
+	if (readHoldTill) {
+		ReadBeforeReply(history);
+		base::call_delayed(readHoldTill - now, session, [=] {
+			FireWithOthers(id);
+		});
+		return true;
+	} else if (hold) {
+		// Don't mark the chat as read while the message can be cancelled
+		// for sure, but do that a bit before the message is sent.
+		base::call_delayed(kUndoDelay - hold, session, [=] {
+			if (ranges::contains(Instance().pending, id, &Pending::id)) {
+				ReadBeforeReply(history);
+			}
+		});
+	}
 	base::call_delayed(kUndoDelay, session, [=] {
 		Fire(id);
 	});

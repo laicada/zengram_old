@@ -35,6 +35,13 @@ void SetPeerInList(
 	not_null<Main::Session*> session,
 	const QString &map,
 	const QString &key);
+[[nodiscard]] std::vector<QString> Texts( // Values of all keys.
+	not_null<Main::Session*> session,
+	const QString &map);
+void SetTexts( // Several keys at once, to save the file only once.
+	not_null<Main::Session*> session,
+	const QString &map,
+	const base::flat_map<QString, QString> &values);
 void SetText(
 	not_null<Main::Session*> session,
 	const QString &map,

@@ -37,6 +37,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_details.h"
 #include "zengram/zengram_hidden_chats.h"
 #include "zengram/zengram_temporary_join.h"
+#include "zengram/zengram_read_delay.h"
+#include "zengram/zengram_peer_time.h"
 
 #include <QtWidgets/QApplication>
 
@@ -197,6 +199,7 @@ void StartSession(not_null<Main::Session*> session) {
 	StartApp();
 	StartHiddenChats(session);
 	StartTemporaryJoins(session);
+	StartReadDelay(session);
 
 	EnabledValue(
 		Option::LocalPins
@@ -255,6 +258,7 @@ void FillPeerMenu(
 		not_null<Window::SessionController*> controller,
 		const Ui::Menu::MenuCallback &addAction) {
 	AddToBeginningAction(peer, controller, addAction);
+	AddReadPaceAction(peer, controller, addAction);
 	if (!peer->isSelf()) {
 		const auto session = &peer->session();
 		const auto id = peer->id;
@@ -329,6 +333,7 @@ void FillPeerMenu(
 			[=] { SetSenderHidden(session, id, false); },
 			&st::menuIconShowAll);
 	}
+	AddPeerTimeAction(user, controller, addAction);
 	const auto names = Text(session, kNameHistory, QString::number(id.value));
 	if (!names.isEmpty()) {
 		addAction(

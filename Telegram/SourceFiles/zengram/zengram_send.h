@@ -26,6 +26,7 @@ namespace Zengram {
 struct SendItems {
 	std::vector<FullMsgId> ids;
 	bool withoutItems = false;
+	TimeId scheduled = 0; // When it is known only from the request.
 };
 
 struct HeldSend {
@@ -46,7 +47,8 @@ struct HeldSend {
 
 // Undo send: when the option is on, holds a prepared message for a few
 // seconds, with an "Undo" toast. Returns true when the message is held:
-// send() is then called later, unless the user cancels it. When it is not
+// send() is then called later, unless the user cancels it. The human delay
+// of ghost mode holds a message too, for a shorter time. When it is not
 // held, sends the held messages of this chat first, to keep the order.
 [[nodiscard]] bool DelaySend(
 	not_null<History*> history,

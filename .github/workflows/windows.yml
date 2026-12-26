@@ -9,18 +9,12 @@ name: Windows installer
 # itself, and the next run continues where the last one stopped. Once every
 # library is cached, job "build" compiles Zengram and the installer.
 
+# Test version in the private repository: started only by hand, one job, one
+# attempt, and it stops at once when the library cache is not there.
 on:
-  push:
-    branches: ['**']
-    tags: ["v*"]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'changelog.txt'
   workflow_dispatch:
     inputs:
       chain:
-        description: "How many runs in a row have continued the library build (set by the workflow itself)."
         required: false
         default: "0"
 
@@ -34,21 +28,18 @@ concurrency:
 
 env:
   PREPARE_PATH: Telegram/build/prepare/prepare.py
-  MAX_CHAIN: 6
+  MAX_CHAIN: 0
 
 jobs:
-  libraries:
-    name: Libraries
+  build:
+    name: Zengram
     runs-on: windows-latest
     timeout-minutes: 355
-    outputs:
-      ready: ${{ steps.result.outputs.ready }}
     defaults:
       run:
         shell: cmd
     steps:
-      - &cleanup
-        name: Free disk space.
+      - name: Free disk space.
         shell: pwsh
         run: |
           $before = (Get-PSDrive C).Free / 1GB
@@ -57,8 +48,7 @@ jobs:
           Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
           exit 0
 
-      - &dirs
-        name: Prepare directories.
+      - name: Prepare directories.
         run: |
           mkdir %userprofile%\TBuild\Libraries
           mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
@@ -66,15 +56,13 @@ jobs:
           echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
           echo REPO_NAME=tdesktop>>%GITHUB_ENV%
 
-      - &clone
-        name: Clone.
+      - name: Clone.
         uses: actions/checkout@v7
         with:
           submodules: recursive
           path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
 
-      - &setup
-        name: First set up.
+      - name: First set up.
         shell: bash
         run: |
           DOCPATH=$TBUILD/$REPO_NAME/docs/building-win.md
@@ -87,163 +75,40 @@ jobs:
           git config --global user.email "ci@zengram.invalid"
           git config --global user.name "Zengram CI"
 
-      - &msvc
-        uses: Eden-CI/msvc-dev-cmd@master
+      - uses: Eden-CI/msvc-dev-cmd@master
         name: Native Tools Command Prompt.
         with:
           arch: x64
           sdk: ${{ env.SDK }}
           toolset: '14.44'
 
-      - &nuget
-        name: NuGet sources.
+      - name: NuGet sources.
         run: |
           nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
           nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
 
-      - &restore_tp
-        name: Restore ThirdParty cache.
+      - name: Restore ThirdParty cache.
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TBUILD }}\ThirdParty
           key: win64-third-party-${{ env.CACHE_KEY }}-none
           restore-keys: win64-third-party-${{ env.CACHE_KEY }}-
 
-      - &restore_libs
-        name: Restore Libraries cache.
+      - name: Restore Libraries cache.
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.LibrariesPath }}
           key: win64-libs-${{ env.CACHE_KEY }}-none
           restore-keys: win64-libs-${{ env.CACHE_KEY }}-
 
-      # A cache saved before libraries_prune.sh kept tinyasr and tinylid has
-      # their stages marked done without their sources, so tdesktop_rust
-      # cannot rebuild. Forget such stages: prepare.py then clones them again.
-      - name: Repair stages marked done without their files.
+
+      - name: Stop without the library cache.
         shell: bash
         run: |
-          # A jom stage whose archive failed to unpack is marked done anyway.
-          tp="$TBUILD/ThirdParty"
-          if [ -f "$tp/cache_keys/jom" ] && ! ls "$tp"/jom/jom.exe "$tp"/jom/*/jom.exe >/dev/null 2>&1; then
-            echo "Re-fetching jom: jom.exe is missing."
-            rm -f "$tp/cache_keys/jom"
-            rm -rf "$tp/jom"
-          fi
-          cd "$LibrariesPath" 2>/dev/null || exit 0
-          for crate in tinyasr tinylid; do
-            if [ -f "cache_keys/$crate" ] && [ ! -f "$crate/Cargo.toml" ]; then
-              echo "Re-cloning $crate: its sources were pruned."
-              rm -f "cache_keys/$crate"
-              rm -rf "$crate"
-            fi
-          done
-
-      - name: Fingerprint before.
-        id: before
-        shell: bash
-        run: echo "fp=$(cat "$LibrariesPath"/cache_keys/* "$TBUILD"/ThirdParty/cache_keys/* 2>/dev/null | sha1sum | cut -c1-40)" >> $GITHUB_OUTPUT
-
-      - name: Libraries.
-        id: libs
-        # A cold run fills the disk after about three hours and then cannot
-        # save its cache; stopping earlier keeps each run's work.
-        timeout-minutes: 160
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $env:CARGO_INCREMENTAL = "0"
-          # breakpad's dump_syms needs ATL, which the runner lacks for the
-          # 14.44 toolset; Telegram does not use it (upstream's own switch).
-          $env:SKIP_DUMPSYMS = "1"
-          # Windows PowerShell, which prepare.py calls, must not load
-          # PowerShell 7's modules: its Expand-Archive fails there.
-          $env:PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"
-          & cmd /c "%TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent 2>&1" | Tee-Object -FilePath "$env:RUNNER_TEMP\libraries.log"
-          exit $LASTEXITCODE
-
-      - name: Report library log.
-        if: always() && steps.libs.outcome != 'success'
-        shell: bash
-        run: |
-          # The log is only readable when signed in; an annotation shows its end
-          # on the run page and through the API.
-          LOG="$RUNNER_TEMP/libraries.log"
-          [ -f "$LOG" ] || exit 0
-          grep -n "BUILDING\|FAILED\|error\|Error" "$LOG" | tail -n 25 > "$RUNNER_TEMP/hits.txt" || true
-          { echo "== matches =="; cat "$RUNNER_TEMP/hits.txt"; echo "== tail =="; tail -n 60 "$LOG"; } | tr -d '\r' | cut -c1-300 > "$RUNNER_TEMP/report.txt"
-          MSG=$(sed -e 's/%/%25/g' "$RUNNER_TEMP/report.txt" | awk 'BEGIN{ORS="%0A"} {print}')
-          echo "::error title=Libraries log::$MSG"
-          { echo '```'; cat "$RUNNER_TEMP/report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Free up some disk space.
-        if: always()
-        shell: bash
-        run: bash "$TBUILD/$REPO_NAME/Telegram/build/libraries_prune.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.dll' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
-
-      - name: Fingerprint after.
-        id: after
-        if: always()
-        shell: bash
-        run: echo "fp=$(cat "$LibrariesPath"/cache_keys/* "$TBUILD"/ThirdParty/cache_keys/* 2>/dev/null | sha1sum | cut -c1-40)" >> $GITHUB_OUTPUT
-
-      - name: Save ThirdParty cache.
-        if: always() && steps.before.outputs.fp != steps.after.outputs.fp
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ env.TBUILD }}\ThirdParty
-          key: win64-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Save Libraries cache.
-        if: always() && steps.before.outputs.fp != steps.after.outputs.fp
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ env.LibrariesPath }}
-          key: win64-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Result.
-        id: result
-        if: always()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          OUTCOME: ${{ steps.libs.outcome }}
-          CHAIN: ${{ github.event.inputs.chain || '0' }}
-        run: |
-          if [ "$OUTCOME" = "success" ]; then
-            echo "ready=true" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-          echo "ready=false" >> $GITHUB_OUTPUT
-          if [ "${{ steps.before.outputs.fp }}" != "${{ steps.after.outputs.fp }}" ] && [ "$CHAIN" -lt "$MAX_CHAIN" ]; then
-            NEXT=$((CHAIN + 1))
-            echo "Libraries are not finished yet, progress is cached. Starting run $NEXT of at most $MAX_CHAIN."
-            gh workflow run windows.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f chain=$NEXT
-          else
-            echo "::error::Library build failed without progress. See the Libraries step log."
-          fi
-          exit 1
-
-  build:
-    name: Zengram
-    needs: libraries
-    if: needs.libraries.outputs.ready == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 355
-    defaults:
-      run:
-        shell: cmd
-    steps:
-      - *cleanup
-      - *dirs
-      - *clone
-      - *setup
-      - *msvc
-      - *nuget
-      - *restore_tp
-      - *restore_libs
+          ls "$LibrariesPath"/cache_keys "$TBUILD"/ThirdParty/cache_keys >/dev/null || { echo "::error::No library cache, a build from scratch would use up the minutes."; exit 1; }
 
       - name: Check libraries.
+        timeout-minutes: 15
         run: |
           set SKIP_DUMPSYMS=1
           %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
@@ -295,7 +160,7 @@ jobs:
 
       - name: Build.
         id: build
-        timeout-minutes: 270
+        timeout-minutes: 310
         continue-on-error: true
         shell: pwsh
         run: |
@@ -373,17 +238,12 @@ jobs:
           Compress-Archive -Path "$dist\Zengram\*" -DestinationPath "$dist\Zengram-portable-x64-${{ steps.version.outputs.version }}.zip"
           Get-ChildItem $dist
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Zengram-windows-x64-${{ steps.version.outputs.version }}
-          path: |
-            dist/Zengram-setup-x64-*.exe
-            dist/Zengram-portable-x64-*.zip
-
-      - name: Publish release.
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/Zengram-setup-x64-*.exe
-            dist/Zengram-portable-x64-*.zip
+      # Files of a release don't use the small storage that artifacts of
+      # private repositories have.
+      - name: Publish the test version.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "test-$V-$GITHUB_RUN_ID" dist/Zengram-setup-x64-*.exe dist/Zengram-portable-x64-*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Zengram $V, test version" --notes "Everything that is ready for 0.1.4."

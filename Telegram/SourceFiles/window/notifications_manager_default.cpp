@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "window/window_controller.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_dialogs.h"
 #include "styles/style_layers.h"
@@ -731,6 +732,7 @@ Notification::Notification(
 	_replyPadding = st::notifyMinHeight - st::notifyPhotoPos.y() - st::notifyPhotoSize;
 	updateReplyGeometry();
 	_reply->hide();
+	setupCopyCode();
 
 	prepareActionsCache();
 
@@ -751,6 +753,31 @@ Notification::Notification(
 
 void Notification::updateReplyGeometry() {
 	_reply->moveToRight(_replyPadding, height() - _reply->height() - _replyPadding);
+	if (_copyCode) {
+		_copyCode->moveToRight(
+			(_replyPadding
+				+ (canReply() ? (_reply->width() + _replyPadding) : 0)),
+			_reply->y());
+	}
+}
+
+void Notification::setupCopyCode() {
+	if (!canCopyCode()) {
+		return;
+	}
+	_copyCode.create(
+		this,
+		rpl::single(Zengram::Tr("Copy code", "Копировать")),
+		st::defaultBoxButton);
+	_copyCode->setTextTransform(Ui::RoundButtonTextTransform::ToUpper);
+	_copyCode->setClickedCallback([this] {
+		manager()->notificationActionActivated(
+			myId(),
+			Zengram::CopyCodeActionId());
+		unlinkHistoryInManager();
+	});
+	_copyCode->hide();
+	updateReplyGeometry();
 }
 
 void Notification::refreshLang() {
@@ -758,11 +785,16 @@ void Notification::refreshLang() {
 }
 
 void Notification::prepareActionsCache() {
+	const auto withReply = !_copyCode || canReply();
 	auto replyCache = Ui::GrabWidget(_reply);
+	auto copyCache = _copyCode ? Ui::GrabWidget(_copyCode) : QPixmap();
+	const auto buttonsWidth = (withReply ? _reply->width() : 0)
+		+ (_copyCode ? _copyCode->width() : 0)
+		+ ((withReply && _copyCode) ? _replyPadding : 0);
 	auto fadeWidth = st::notifyFadeRight.width();
 	auto actionsTop = st::notifyTextTop + st::semiboldFont->height;
 	auto replyRight = _replyPadding - st::notifyBorderWidth;
-	auto actionsCacheWidth = _reply->width() + replyRight + fadeWidth;
+	auto actionsCacheWidth = buttonsWidth + replyRight + fadeWidth;
 	auto actionsCacheHeight = height() - actionsTop - st::notifyBorderWidth;
 	auto actionsCacheImg = QImage(
 		QSize(actionsCacheWidth, actionsCacheHeight)
@@ -774,12 +806,23 @@ void Notification::prepareActionsCache() {
 		auto p = QPainter(&actionsCacheImg);
 		st::notifyFadeRight.fill(p, style::rtlrect(0, 0, fadeWidth, actionsCacheHeight, actionsCacheWidth));
 		p.fillRect(style::rtlrect(fadeWidth, 0, actionsCacheWidth - fadeWidth, actionsCacheHeight, actionsCacheWidth), st::notificationBg);
-		Ui::DrawPixmapRight(
-			p,
-			replyRight,
-			_reply->y() - actionsTop,
-			actionsCacheWidth,
-			replyCache);
+		if (withReply) {
+			Ui::DrawPixmapRight(
+				p,
+				replyRight,
+				_reply->y() - actionsTop,
+				actionsCacheWidth,
+				replyCache);
+		}
+		if (_copyCode) {
+			Ui::DrawPixmapRight(
+				p,
+				(replyRight
+					+ (withReply ? (_reply->width() + _replyPadding) : 0)),
+				_copyCode->y() - actionsTop,
+				actionsCacheWidth,
+				copyCache);
+		}
 	}
 	_buttonsCache = Ui::PixmapFromImage(std::move(actionsCacheImg));
 }
@@ -853,7 +896,12 @@ void Notification::paintEvent(QPaintEvent *e) {
 void Notification::actionsOpacityCallback() {
 	update();
 	if (!a_actionsOpacity.animating() && _actionsVisible) {
-		_reply->show();
+		if (canReply()) {
+			_reply->show();
+		}
+		if (_copyCode) {
+			_copyCode->show();
+		}
 	}
 }
 
@@ -1073,7 +1121,12 @@ void Notification::updateNotifyDisplay() {
 	}
 
 	_cache = std::move(img);
-	if (!canReply()) {
+	const auto removeCopyCode = _copyCode && !canCopyCode();
+	if (removeCopyCode) {
+		_copyCode.destroy();
+		prepareActionsCache();
+	}
+	if (removeCopyCode || (!canReply() && !_copyCode)) {
 		toggleActionButtons(false);
 	}
 	update();
@@ -1126,6 +1179,16 @@ bool Notification::canReply() const {
 			<= Core::Settings::NotifyView::ShowPreview);
 }
 
+bool Notification::canCopyCode() const {
+	return _item
+		&& _reaction.empty()
+		&& (_forwardedCount < 2)
+		&& !manager()->getNotificationOptions(
+			_item,
+			Data::ItemNotificationType::Message).hideMessageText
+		&& !Zengram::NotificationCode(_item).isEmpty();
+}
+
 void Notification::unlinkHistoryInManager() {
 	manager()->unlinkFromShown(this);
 }
@@ -1136,6 +1199,10 @@ void Notification::toggleActionButtons(bool visible) {
 		a_actionsOpacity.start([this] { actionsOpacityCallback(); }, _actionsVisible ? 0. : 1., _actionsVisible ? 1. : 0., st::notifyActionsDuration);
 		_reply->clearState();
 		_reply->hide();
+		if (_copyCode) {
+			_copyCode->clearState();
+			_copyCode->hide();
+		}
 	}
 }
 
@@ -1276,7 +1343,7 @@ void Notification::enterEventHook(QEnterEvent *e) {
 		return;
 	}
 	manager()->stopAllHiding();
-	if (!_replyArea && canReply()) {
+	if (!_replyArea && (canReply() || _copyCode)) {
 		toggleActionButtons(true);
 	}
 }

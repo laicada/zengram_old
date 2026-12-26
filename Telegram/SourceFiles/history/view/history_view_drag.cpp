@@ -43,7 +43,7 @@ bool FillDragMimeWithMessageText(
 	}
 	const auto unavailable = item->computeUnavailableReason();
 	const auto text = unavailable.isEmpty()
-		? item->originalText().text
+		? item->readableText().text
 		: unavailable;
 	if (text.isEmpty()) {
 		return false;

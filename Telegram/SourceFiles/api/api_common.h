@@ -41,6 +41,7 @@ struct SendOptions {
 	bool fromStickerSet = false;
 	bool skipComposerCleanup = false;
 	bool skipAiRewrite = false;
+	bool runes = false; // Zengram: the caption of a file goes in runes.
 	bool groupEphemeralFileReply = false;
 	std::optional<bool> groupEphemeralFileCommand;
 	crl::time ttlSeconds = 0;

@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_settings.h"
+#include "zengram/zengram_runes.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -3233,7 +3234,7 @@ void Message::paintText(
 	auto selection = context.selection;
 	if (selection.empty()) {
 		// Zengram: keywords look selected.
-		const auto &original = data()->originalText().text;
+		const auto &original = data()->readableText().text;
 		if (const auto match = Zengram::FindKeyword(original)) {
 			selection = TextSelection(
 				uint16(std::min(match->from, 0xFFFF)),
@@ -3272,7 +3273,30 @@ void Message::paintText(
 			: nullptr,
 		.layoutCache = useLayoutCache ? _textLayoutCache.get() : nullptr,
 	};
-	text().draw(p, textContext);
+	const auto runesItem = textItem() ? textItem() : data().get();
+	const auto runesProgress = Zengram::RunesRevealProgress(runesItem);
+	if (runesProgress < 1.) {
+		const auto lines = text().countLinesGeometry(
+			textContext.availableWidth);
+		p.save();
+		p.setClipRegion(
+			Zengram::RunesRevealedRegion(
+				lines,
+				trect.topLeft(),
+				runesProgress),
+			Qt::IntersectClip);
+		text().draw(p, textContext);
+		p.restore();
+		p.setPen(stm->historyTextFg);
+		Zengram::PaintRunesReveal(
+			p,
+			lines,
+			trect.topLeft(),
+			runesItem->originalText().text,
+			runesProgress);
+	} else {
+		text().draw(p, textContext);
+	}
 	if (needRippleMask && !ripplePath.isEmpty()) {
 		createLinkRippleMask(
 			ripplePath,

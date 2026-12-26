@@ -225,6 +225,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "window/window_slide_animation.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_runes.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -639,6 +641,9 @@ HistoryWidget::HistoryWidget(
 		}
 		if (_ttlInfo) {
 			_ttlInfo->setVisible(!hide);
+		}
+		if (_runesLock) {
+			_runesLock->setVisible(!hide);
 		}
 		if (_giftToUser) {
 			_giftToUser->setVisible(!hide);
@@ -1122,6 +1127,7 @@ HistoryWidget::HistoryWidget(
 		}
 		if (flags & PeerUpdateFlag::MessagesTTL) {
 			checkMessagesTTL();
+			refreshRunesLock();
 		}
 		if ((flags & PeerUpdateFlag::ChatThemeToken) && _list) {
 			const auto emoji = _peer->themeToken();
@@ -1313,6 +1319,11 @@ HistoryWidget::HistoryWidget(
 
 	setupScheduledToggle();
 	setupSendAsToggle();
+	Zengram::EnabledValue(
+		Zengram::Option::Runes
+	) | rpl::skip(1) | rpl::on_next([=] {
+		refreshRunesLock();
+	}, lifetime());
 	orderWidgets();
 	setupComposeStash();
 	setupShortcuts();
@@ -3424,8 +3435,9 @@ bool HistoryWidget::applyDraft(FieldHistoryAction fieldHistoryAction) {
 	if (_preview) {
 		_preview->setDisabled(_editMsgId
 			&& _replyEditMsg
-			&& _replyEditMsg->media()
-			&& !_replyEditMsg->media()->webpage());
+			&& (Zengram::RunesForEditing(_replyEditMsg)
+				|| (_replyEditMsg->media()
+					&& !_replyEditMsg->media()->webpage())));
 		if (!_editMsgId) {
 			_preview->apply(webpage, true);
 		} else if (!_replyEditMsg
@@ -3878,6 +3890,7 @@ void HistoryWidget::showHistory(
 		setupGroupCallBar();
 		setupRequestsBar();
 		checkMessagesTTL();
+		refreshRunesLock();
 		if (_history->scrollTopItem
 			|| (_migrated && _migrated->scrollTopItem)
 			|| _history->isReadyFor(_showAtMsgId)) {
@@ -3966,6 +3979,7 @@ void HistoryWidget::showHistory(
 		refreshTopBarActiveChat();
 		updateTopBarSelection();
 		checkMessagesTTL();
+		refreshRunesLock();
 		clearFieldText();
 		doneShow();
 	}
@@ -4670,6 +4684,9 @@ void HistoryWidget::updateControlsVisibility() {
 		if (_ttlInfo) {
 			_ttlInfo->hide();
 		}
+		if (_runesLock) {
+			_runesLock->hide();
+		}
 		if (_sendAs) {
 			_sendAs->hide();
 		}
@@ -4813,6 +4830,14 @@ void HistoryWidget::updateControlsVisibility() {
 					rightButtonsChanged = true;
 				}
 			}
+			if (_runesLock) {
+				const auto was = _runesLock->isVisible();
+				const auto now = (!_editMsgId) && (!hideExtra);
+				if (was != now) {
+					_runesLock->setVisible(now);
+					rightButtonsChanged = true;
+				}
+			}
 			if (rightButtonsChanged) {
 				updateFieldSize();
 			}
@@ -4864,6 +4889,9 @@ void HistoryWidget::updateControlsVisibility() {
 		}
 		if (_ttlInfo) {
 			_ttlInfo->hide();
+		}
+		if (_runesLock) {
+			_runesLock->hide();
 		}
 		if (_sendAs) {
 			_sendAs->hide();
@@ -7997,6 +8025,7 @@ bool HistoryWidget::textExceedsMaxSize() const {
 
 void HistoryWidget::updateAiButtonVisibility() {
 	const auto hidden = !hasEnoughLinesForAi()
+		|| (_peer && Zengram::RunesOn(_peer))
 		|| !_send->isVisible()
 		|| !_field->isVisible();
 	if (_aiButton->isHidden() == hidden) {
@@ -8018,6 +8047,9 @@ bool HistoryWidget::canShowRichEditor() const {
 		&& _field->isVisible()
 		&& !_voiceRecordBar->isActive()
 		&& (editingMessage() || _canSendTexts)
+		&& !(editingMessage() && _replyEditMsg
+			? Zengram::RunesForEditing(_replyEditMsg)
+			: Zengram::RunesOn(_history->peer))
 		&& (!textExceedsMaxSize() || editingMessage())
 		&& !(_editMsgId
 			&& _replyEditMsg
@@ -8201,6 +8233,10 @@ void HistoryWidget::moveFieldControls() {
 		_scheduled->moveToRight(right, buttonsBottom);
 		right += _scheduled->width();
 	}
+	if (_runesLock) {
+		_runesLock->moveToRight(right, buttonsBottom);
+		right += _runesLock->width();
+	}
 	if (_ttlInfo) {
 		_ttlInfo->move(width() - right - _ttlInfo->width(), buttonsBottom);
 	}
@@ -8272,6 +8308,9 @@ void HistoryWidget::updateFieldSize() {
 	}
 	if (_ttlInfo && _ttlInfo->isVisible()) {
 		fieldWidth -= _ttlInfo->width();
+	}
+	if (_runesLock && !_runesLock->isHidden()) {
+		fieldWidth -= _runesLock->width();
 	}
 
 	if (_fieldDisabled) {
@@ -10537,6 +10576,33 @@ Ui::PinnedBar *HistoryWidget::visiblePinnedBar() const {
 	return _pinnedBar ? _pinnedBar.get() : _hidingPinnedBar.get();
 }
 
+void HistoryWidget::refreshRunesLock() {
+	const auto shown = _peer
+		&& Zengram::Enabled(Zengram::Option::Runes)
+		&& Zengram::RunesAvailable(_peer);
+	if (!shown) {
+		if (_runesLock) {
+			_runesLock = nullptr;
+			updateControlsGeometry();
+			updateControlsVisibility();
+		}
+	} else if (!_runesLock || _runesLock->peer() != _peer) {
+		_runesLock = std::make_unique<Zengram::RunesLock>(
+			this,
+			controller()->uiShow(),
+			_peer);
+		Zengram::RunesOnValue(
+			_peer
+		) | rpl::skip(1) | rpl::on_next([=] {
+			updateAiButtonVisibility();
+			updateExpandButtonVisibility();
+		}, _runesLock->lifetime());
+		orderWidgets();
+		updateControlsGeometry();
+		updateControlsVisibility();
+	}
+}
+
 void HistoryWidget::checkMessagesTTL() {
 	if (!_peer || !_peer->messagesTTL()) {
 		if (_ttlInfo) {
@@ -11937,8 +12003,9 @@ void HistoryWidget::messageDataReceived(FullMsgId id) {
 		if (_editMsgId == id.msg) {
 			_preview->setDisabled(_editMsgId
 				&& _replyEditMsg
-				&& _replyEditMsg->media()
-				&& !_replyEditMsg->media()->webpage());
+				&& (Zengram::RunesForEditing(_replyEditMsg)
+					|| (_replyEditMsg->media()
+						&& !_replyEditMsg->media()->webpage())));
 		}
 	}
 }

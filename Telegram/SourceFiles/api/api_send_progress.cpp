@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "history/history.h"
 #include "main/main_session.h"
+#include "zengram/zengram_read_delay.h"
 #include "zengram/zengram_settings.h"
 
 namespace Api {
@@ -113,7 +114,8 @@ void SendProgressManager::send(const Key &key, int progress) {
 	if (skipRequest(key)) {
 		return;
 	} else if (key.type != SendProgressType::Speaking
-		&& Zengram::Enabled(Zengram::Option::GhostTyping)) {
+		&& (Zengram::Enabled(Zengram::Option::GhostTyping)
+			|| Zengram::HidesTyping(key.history))) {
 		return;
 	}
 	using Type = SendProgressType;

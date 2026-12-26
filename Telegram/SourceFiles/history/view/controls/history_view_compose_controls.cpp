@@ -137,6 +137,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_columns.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_runes.h"
+#include "zengram/zengram_settings.h"
 
 #include "styles/style_calls.h"
 #include "styles/style_chat.h"
@@ -1601,6 +1603,7 @@ void ComposeControls::setHistory(SetHistoryArgs &&args) {
 	refreshBotMenuButton();
 	updateLikeShown();
 	updateMessagesTTLShown();
+	refreshRunesLock();
 	refreshSendGiftToggle();
 	updateControlsGeometry(_wrap->size());
 	updateControlsVisibility();
@@ -3053,6 +3056,11 @@ void ComposeControls::init() {
 	initVoiceRecordBar();
 	initKeyHandler();
 	initEditStarsButton();
+	Zengram::EnabledValue(
+		Zengram::Option::Runes
+	) | rpl::skip(1) | rpl::on_next([=] {
+		refreshRunesLock();
+	}, _wrap->lifetime());
 	_minStarsCount.changes() | rpl::on_next([=] {
 		initEditStarsButton();
 		updateControlsGeometry(_wrap->size());
@@ -3717,6 +3725,7 @@ void ComposeControls::fieldChanged() {
 	const auto silentVisible = _silent && !_silent->isHidden();
 	const auto scheduledVisible = _scheduled && !_scheduled->isHidden();
 	const auto ttlVisible = _ttlInfo && _ttlInfo->isVisible();
+	const auto runesVisible = _runesLock && !_runesLock->isHidden();
 	updateSendButtonType();
 	_hasSendText = _field->isVisible() && HasSendText(_field);
 	_fieldCharsCountManager.setCount(Ui::ComputeFieldCharacterCount(_field));
@@ -3735,7 +3744,8 @@ void ComposeControls::fieldChanged() {
 			&& !hideExtra))
 		|| (silentVisible != (_silent && !hideExtra))
 		|| (scheduledVisible != (_scheduled && !hideExtra))
-		|| (ttlVisible != (_ttlInfo && !hideExtra));
+		|| (ttlVisible != (_ttlInfo && !hideExtra))
+		|| (runesVisible != (_runesLock && !hideExtra));
 	if (refreshControls) {
 		updateControlsVisibility();
 		updateControlsGeometry(_wrap->size());
@@ -4295,7 +4305,8 @@ void ComposeControls::applyDraft(FieldHistoryAction fieldHistoryAction) {
 					suggest,
 					_photoEditMedia || canEditVideo);
 				if (_preview) {
-					_preview->setDisabled(media && !media->webpage());
+					_preview->setDisabled(Zengram::RunesForEditing(item)
+						|| (media && !media->webpage()));
 				}
 				return true;
 			}
@@ -5538,6 +5549,7 @@ void ComposeControls::updateControlsGeometry(QSize size) {
 		- (_botKeyboardShow ? _botKeyboardShow->width() : 0)
 		- (_botKeyboardHide ? _botKeyboardHide->width() : 0)
 		- ((_ttlInfo && _ttlInfo->isVisible()) ? _ttlInfo->width() : 0)
+		- ((_runesLock && !_runesLock->isHidden()) ? _runesLock->width() : 0)
 		- (_starsReaction
 			? (_st.starsSkip + _starsReaction->width())
 			: 0);
@@ -5660,6 +5672,12 @@ void ComposeControls::updateControlsGeometry(QSize size) {
 			right += _scheduled->width();
 		}
 	}
+	if (_runesLock) {
+		_runesLock->moveToRight(right, buttonsTop);
+		if (!_runesLock->isHidden()) {
+			right += _runesLock->width();
+		}
+	}
 	if (_ttlInfo) {
 		_ttlInfo->move(size.width() - right - _ttlInfo->width(), buttonsTop);
 	}
@@ -5693,6 +5711,9 @@ void ComposeControls::updateControlsVisibility() {
 	}
 	if (_ttlInfo) {
 		_ttlInfo->setVisible(!hide);
+	}
+	if (_runesLock) {
+		_runesLock->setVisible(!hide);
 	}
 	if (_sendAs) {
 		_sendAs->show();
@@ -5729,6 +5750,7 @@ void ComposeControls::updateControlsVisibility() {
 
 void ComposeControls::updateAiButtonVisibility() {
 	const auto hidden = !hasEnoughLinesForAi()
+		|| (_history && Zengram::RunesOn(_history->peer))
 		|| !_wrap->isVisible()
 		|| _recording.current()
 		|| !_field->isVisible();
@@ -5763,6 +5785,9 @@ bool ComposeControls::canShowRichEditor() const {
 		&& (isEditingMessage()
 			|| Data::CanSendTexts(_history->peer, !_topicRootId))
 		&& (composeEligible || isEditingMessage())
+		&& !(item
+			? Zengram::RunesForEditing(item)
+			: Zengram::RunesOn(_history->peer))
 		&& !textExceedsMaxSize()
 		&& !(media && !media->webpage())
 		&& Iv::Editor::CanAuthorRichMessages(&_show->session());
@@ -6094,6 +6119,33 @@ void ComposeControls::updateOuterGeometry(QRect rect) {
 	if (_sendAsFileTooltipManager) {
 		_sendAsFileTooltipManager->updateGeometry();
 	}
+}
+
+void ComposeControls::refreshRunesLock() {
+	const auto peer = _history ? _history->peer.get() : nullptr;
+	const auto shown = peer
+		&& (_mode == Mode::Normal || _mode == Mode::Scheduled)
+		&& _regularWindow
+		&& _features.ttlInfo // Not in quick replies.
+		&& Zengram::Enabled(Zengram::Option::Runes)
+		&& Zengram::RunesAvailable(peer);
+	if (shown == (_runesLock && _runesLock->peer() == peer)) {
+		return;
+	}
+	_runesLock = shown
+		? std::make_unique<Zengram::RunesLock>(_wrap.get(), _show, peer)
+		: nullptr;
+	if (_runesLock) {
+		Zengram::RunesOnValue(
+			peer
+		) | rpl::skip(1) | rpl::on_next([=] {
+			updateAiButtonVisibility();
+			updateExpandButtonVisibility();
+		}, _runesLock->lifetime());
+	}
+	orderControls();
+	updateControlsVisibility();
+	updateControlsGeometry(_wrap->size());
 }
 
 void ComposeControls::updateMessagesTTLShown() {

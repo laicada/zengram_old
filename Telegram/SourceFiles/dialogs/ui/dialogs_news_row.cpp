@@ -320,7 +320,7 @@ NewsPreviewMedia BlocksPreview(
 	auto result = NewsTranslation();
 	auto joined = tr::marked();
 	for (const auto &item : items) {
-		auto text = process(item, item->originalText());
+		auto text = process(item, item->readableText());
 		if (text.empty()) {
 			continue;
 		} else if (!translate) {

@@ -949,7 +949,7 @@ void FormattedDateClickHandler::onClick(ClickContext context) const {
 	const auto &owner = controller->session().data();
 	const auto item = owner.message(itemId);
 
-	const auto messageText = item ? item->originalText().text : QString();
+	const auto messageText = item ? item->readableText().text : QString();
 	menu->addAction(
 		tr::lng_context_add_to_calendar(tr::now),
 		[date, messageText] { ExportToCalendar(date, messageText); },

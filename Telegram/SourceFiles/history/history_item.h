@@ -458,6 +458,9 @@ public:
 	[[nodiscard]] TextWithEntities inReplyText() const;
 	[[nodiscard]] const TextWithEntities &originalText() const;
 	[[nodiscard]] const TextWithEntities &translatedText() const;
+	// Zengram: originalText() of a message in runes is the runes.
+	[[nodiscard]] const TextWithEntities &readableText() const;
+	void runesKeysChanged();
 	[[nodiscard]] TextWithEntities translatedTextWithLocalEntities() const;
 	[[nodiscard]] const std::vector<ClickHandlerPtr> &customTextLinks() const;
 	[[nodiscard]] TextForMimeData clipboardText() const;
@@ -705,6 +708,7 @@ private:
 		const TextWithEntities &textWithEntities) const;
 	void detectTextLinks(const TextWithEntities &textWithEntities);
 	void setTextValue(TextWithEntities text, bool force = false);
+	void refreshRunes();
 	[[nodiscard]] bool isTooOldForEdit(TimeId now) const;
 
 	[[nodiscard]] bool checkDiscussionLink(ChannelId id) const;

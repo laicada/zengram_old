@@ -183,7 +183,9 @@ void NewsTranslator::flush() {
 
 NewsTranslator::Entry *NewsTranslator::current(not_null<HistoryItem*> item) {
 	const auto &source = item->originalText();
-	if (source.text.isEmpty() || Length(source) > kLengthLimit) {
+	if (source.text.isEmpty()
+		|| Length(source) > kLengthLimit
+		|| (&source != &item->readableText())) {
 		return nullptr;
 	}
 	const auto version = Version(item);

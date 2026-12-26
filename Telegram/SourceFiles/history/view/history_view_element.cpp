@@ -77,6 +77,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_look.h"
 #include "zengram/zengram_peers.h"
+#include "zengram/zengram_details.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
@@ -1657,7 +1658,9 @@ bool Element::isHiddenByGroup() const {
 }
 
 bool Element::isHidden() const {
-	return isHiddenByGroup() || Zengram::IsSenderHidden(data());
+	return isHiddenByGroup()
+		|| Zengram::IsSenderHidden(data())
+		|| Zengram::IsServiceNoise(data());
 }
 
 void Element::overrideMedia(std::unique_ptr<Media> media) {

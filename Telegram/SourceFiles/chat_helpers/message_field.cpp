@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/message_field.h"
 
 #include "zengram/zengram_translate.h"
+#include "zengram/zengram_layout.h"
 
 #include "base/qthelp_url.h"
 #include "base/unixtime.h"
@@ -414,8 +415,8 @@ QString PrepareMentionTag(not_null<UserData*> user) {
 
 TextWithTags PrepareEditText(not_null<HistoryItem*> item) {
 	auto original = item->history()->session().supportMode()
-		? StripSupportHashtag(item->originalText())
-		: item->originalText();
+		? StripSupportHashtag(item->readableText())
+		: item->readableText();
 	original = DropDisallowedCustomEmoji(
 		item->history()->peer,
 		std::move(original));
@@ -621,6 +622,7 @@ auto InitMessageFieldHandlers(MessageFieldHandlersArgs &&args)
 		InitSpellchecker(show, field, args.fieldStyle != nullptr);
 		Zengram::InitFieldTranslate(show, field);
 	}
+	Zengram::InitFieldLayoutFix(field);
 	const auto style = std::make_shared<Ui::ChatStyle>(
 		session->colorIndicesValue());
 	field->setPreCache([=] {

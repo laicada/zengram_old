@@ -10,7 +10,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "base/unixtime.h"
 #include "data/data_channel.h"
+#include "data/data_histories.h"
 #include "data/data_peer.h"
+#include "data/data_session.h"
 #include "data/data_user.h"
 #include "history/history.h"
 #include "history/history_item.h"
@@ -19,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/labels.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_read_delay.h"
 #include "zengram/zengram_settings.h"
 
 #include "styles/style_layers.h"
@@ -53,18 +56,25 @@ void GoOffline(not_null<Main::Session*> session) {
 // Reads the chat if it should be read, goes offline after that.
 void ReadNowAndGoOffline(not_null<History*> history, bool scheduled = false) {
 	const auto session = &history->session();
-	const auto last = (Enabled(Option::GhostRead)
-		&& Enabled(Option::GhostReadOnAction)
-		&& !history->isForum())
+	const auto ghost = Enabled(Option::GhostRead) && !history->isForum();
+	const auto last = (ghost && Enabled(Option::GhostReadOnAction))
 		? history->lastServerMessage()
 		: nullptr;
-	if (!last) {
+
+	// The human delay reads only what was seen here, not the whole chat.
+	const auto tillId = last
+		? last->id
+		: (ghost && !scheduled && ReadsOnAction(history))
+		? history->inboxReadTillId()
+		: MsgId();
+	if (!IsServerMsgId(tillId)) {
 		if (!scheduled) {
 			GoOffline(session);
 		}
 		return;
 	}
-	const auto tillId = last->id;
+	history->owner().histories().sendPendingReadInbox(history);
+	ReadWithoutDelay(history, tillId);
 	const auto api = &session->api();
 	if (const auto channel = history->peer->asChannel()) {
 		api->request(MTPchannels_ReadHistory(

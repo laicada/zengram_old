@@ -1402,7 +1402,7 @@ void Voice::updateName() {
 	_nameVersion = parent()->fromOriginal()->nameVersion();
 	_caption.setMarkedText(
 		st::defaultTextStyle,
-		parent()->originalText(),
+		parent()->readableText(),
 		Ui::DialogTextOptions(),
 		Core::TextContext({
 			.session = &parent()->history()->session(),
@@ -2101,7 +2101,7 @@ Link::Link(
 , _text(st::msgMinWidth) {
 	AddComponents(Info::Bit());
 
-	auto textWithEntities = parent->originalText();
+	auto textWithEntities = parent->readableText();
 	QString mainUrl;
 	_page = media ? media->webpage() : nullptr;
 	auto pageShown = false;

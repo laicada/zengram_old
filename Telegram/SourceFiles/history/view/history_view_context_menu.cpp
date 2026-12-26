@@ -121,6 +121,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "zengram/zengram_send.h"
 #include "zengram/zengram_links.h"
 #include "zengram/zengram_details.h"
+#include "zengram/zengram_runes.h"
+#include "zengram/zengram_voice_part.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -1921,6 +1923,14 @@ void FillContextMenuItems(
 						}
 					});
 			}
+			Zengram::AddVoicePartAction(
+				result,
+				item,
+				list->controller()->uiShow(),
+				crl::guard(list, [=](QString text) {
+					list->replyToMessageRequestNotify({ .messageId = msgId });
+					list->insertTextAtCursor(text);
+				}));
 		}
 	}
 	AddTodoListAction(result, request, list);
@@ -1938,6 +1948,7 @@ void FillContextMenuItems(
 	}
 	if (request.overSelection
 		&& view
+		&& !view->data()->Has<HistoryMessageRunes>()
 		&& !Ui::SkipTranslate(list->getSelectedText().rich)) {
 		const auto owner = &view->history()->owner();
 		result->addAction(tr::lng_context_translate_selected(tr::now), [=] {
@@ -2023,6 +2034,7 @@ void FillContextMenuItems(
 					.append(item->originalText()))
 				: item->originalText();
 			if ((!item->translation() || !item->history()->translatedTo())
+				&& !item->Has<HistoryMessageRunes>()
 				&& !translate.text.isEmpty()
 				&& !Ui::SkipTranslate(translate)) {
 				result->addAction(tr::lng_context_translate(tr::now), [=] {
@@ -2046,6 +2058,10 @@ void FillContextMenuItems(
 			view->data(),
 			list->controller()->uiShow());
 		Zengram::AddRemindAction(
+			result,
+			view->data(),
+			list->controller()->uiShow());
+		Zengram::AddRunesActions(
 			result,
 			view->data(),
 			list->controller()->uiShow());

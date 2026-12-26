@@ -6433,6 +6433,29 @@ void ListWidget::refreshAttachmentsFromTill(int from, int till) {
 	}
 	const auto hidesDates = HidesDates(_context);
 	const auto showBars = _delegate->listShowForumThreadBars();
+	if (_items[from]->isHidden()) {
+		// Dates and attaching are counted only between the shown ones.
+		auto shown = from;
+		while (shown > 0 && _items[shown]->isHidden()) {
+			--shown;
+		}
+		if (_items[shown]->isHidden()) {
+			for (shown = from; shown != till; ++shown) {
+				const auto view = _items[shown].get();
+				if (!view->isHidden()) {
+					view->setDisplayDate(!hidesDates);
+					view->setAttachToPrevious(false);
+					break;
+				}
+				view->refreshForumThreadBar(nullptr, showBars);
+				view->setDisplayDate(false);
+			}
+			if (shown == till) {
+				return;
+			}
+		}
+		from = shown;
+	}
 	const auto previousShown = [&]() -> Element* {
 		for (auto i = from; i != 0;) {
 			const auto view = _items[--i].get();

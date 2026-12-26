@@ -130,6 +130,7 @@ const auto CommandByName = base::flat_map<QString, Command>{
 
 	{ u"record_voice"_q                  , Command::RecordVoice },
 	{ u"stash_message"_q                 , Command::StashMessage },
+	{ u"zengram_fix_layout"_q            , Command::ZengramFixLayout },
 
 	// Shortcuts that have no default values.
 	{ u"message"_q                       , Command::JustSendMessage },
@@ -626,6 +627,9 @@ void Manager::fillDefaults() {
 	set(u"ctrl+r"_q                  , Command::RecordVoice);
 
 	set(u"ctrl+s"_q                  , Command::StashMessage);
+
+	set(u"pause"_q                   , Command::ZengramFixLayout);
+	set(u"ctrl+shift+l"_q            , Command::ZengramFixLayout);
 
 	_defaults = keysCurrents();
 }

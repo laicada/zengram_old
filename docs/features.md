@@ -5,6 +5,9 @@ on. Time spent in Zengram today is at the bottom of that section.
 
 - **Ghost mode:** don't send read receipts, always appear offline, don't send
   "typing...", view stories without marking them as viewed.
+- **Human delay** (Experimental, part of ghost mode): chats you read are
+  marked as read for others after a random time, never at night, or a few
+  seconds before you answer. The pace for one person is in the chat's menu.
 - **Deleted messages:** messages that others delete stay in the chat with the
   "deleted" mark.
 - **Edit history:** previous versions of an edited message are in its context
@@ -55,6 +58,13 @@ on. Time spent in Zengram today is at the bottom of that section.
 - **Details:** seconds in message times, exact numbers of views, reactions and
   subscribers, approximate registration date in profiles, chat and date in the
   names of saved files, "To the beginning" in the chat menu.
+- **Wrong keyboard layout:** Pause or Ctrl+Shift+L turns "ghbdtn" into
+  "привет" and back (Russian and Ukrainian layouts). Works on the last words
+  typed in one alphabet or on the selected text.
+- **Copy code:** a button in notifications about messages with a login code.
+- **Hide service messages in groups:** who joined, left or pinned a message.
+- **Local time of a person:** set the city in the chat menu, the time is shown
+  near the name.
 - **Other:** hide sponsored messages in channels, keep the window on top.
 
 Deleted messages and edit history cover messages loaded while Zengram runs and

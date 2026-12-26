@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/item_text_options.h" // Ui::ItemTextOptions.
 #include "zengram/zengram_ghost.h"
 #include "zengram/zengram_send.h"
+#include "zengram/zengram_runes.h"
 
 namespace Api {
 namespace {
@@ -228,6 +229,11 @@ void SendExistingMedia(
 	Zengram::ApplyGhostSchedule(message.action.options, peer, false);
 	message.action.clearDraft = false;
 	message.action.generateLocal = true;
+	auto longCaption = Zengram::TakeLongRunesCaption(
+		peer,
+		message.action.options,
+		message.textWithTags);
+	const auto runes = Zengram::RunesForSending(peer, message.action.options);
 	api->sendAction(message.action);
 
 	const auto newId = FullMsgId(
@@ -239,7 +245,11 @@ void SendExistingMedia(
 		? uint64(0)
 		: base::RandomValue<uint64>();
 	auto &action = message.action;
-	const auto caption = PrepareExistingMediaCaption(message.textWithTags);
+	const auto readableCaption = PrepareExistingMediaCaption(
+		message.textWithTags);
+	const auto caption = runes
+		? Zengram::ToRunes(peer, readableCaption)
+		: readableCaption;
 	const auto group = peer->isChat() || peer->isMegagroup();
 
 	auto flags = NewMessageFlags(peer);
@@ -261,7 +271,7 @@ void SendExistingMedia(
 		&& session->ephemeralMessages().wouldSendMedia(
 			peer,
 			action.replyTo,
-			group ? caption.text : message.textWithTags.text)) {
+			group ? readableCaption.text : message.textWithTags.text)) {
 		flags |= MessageFlag::Ephemeral;
 	}
 	const auto silentPost = ShouldSendSilent(peer, action.options);
@@ -369,6 +379,9 @@ void SendExistingMedia(
 	performRequest(performRequest);
 
 	api->finishForwarding(action);
+	if (!longCaption.text.isEmpty()) {
+		Zengram::SendLongRunesCaptions(action, { std::move(longCaption) });
+	}
 }
 
 struct MusicSendRequestItem {
@@ -778,16 +791,21 @@ void SendMusicSelection(
 		return;
 	}
 
+	const auto peer = message.action.history->peer;
+	auto longCaption = Zengram::TakeLongRunesCaption(
+		peer,
+		message.action.options,
+		message.textWithTags);
 	auto caption = TextWithEntities{
 		std::move(message.textWithTags.text),
 		TextUtilities::ConvertTextTagsToEntities(message.textWithTags.tags)
 	};
 	TextUtilities::Trim(caption);
+	if (Zengram::RunesForSending(peer, message.action.options)) {
+		caption = Zengram::ToRunes(peer, caption);
+	}
 
-	Zengram::ApplyGhostSchedule(
-		message.action.options,
-		message.action.history->peer,
-		false);
+	Zengram::ApplyGhostSchedule(message.action.options, peer, false);
 	const auto api = &message.action.history->session().api();
 
 	message.action.clearDraft = false;
@@ -834,6 +852,11 @@ void SendMusicSelection(
 			});
 	};
 	sendNext(sendNext);
+	if (!longCaption.text.isEmpty()) {
+		Zengram::SendLongRunesCaptions(
+			state->action,
+			{ std::move(longCaption) });
+	}
 }
 
 void SendExistingPhoto(
@@ -1275,6 +1298,10 @@ struct ConfirmedLocalFile {
 	action.replaceMediaOf = file->to.replaceMediaOf;
 
 	auto caption = PrepareConfirmedFileCaption(history, file->caption);
+	if (file->to.options.runes
+		|| (itemToEdit && Zengram::RunesForEditing(itemToEdit))) {
+		caption = Zengram::ToRunes(peer, caption);
+	}
 	const auto flags = PrepareConfirmedFileFlags(
 		session,
 		action,

@@ -254,12 +254,12 @@ QString MessageAccessibilityName(
 				lines.push_back(webParts.join(u": "_q));
 			}
 		}
-		const auto &caption = item->originalText().text;
+		const auto &caption = item->readableText().text;
 		if (!caption.isEmpty()) {
 			lines.push_back(caption);
 		}
 	} else {
-		const auto &text = item->originalText().text;
+		const auto &text = item->readableText().text;
 		if (!text.isEmpty()) {
 			lines.push_back(text);
 		}
@@ -720,7 +720,7 @@ QString MessageSubItemValue(
 	}
 	case MessageSubItem::Message:
 		return unavailable.isEmpty()
-			? data->originalText().text
+			? data->readableText().text
 			: unavailable;
 	case MessageSubItem::Delivery:
 		if (data->out()) {

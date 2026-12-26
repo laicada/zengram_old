@@ -788,8 +788,8 @@ void EditCaptionBox(
 		box,
 		tr::lng_settings_save(),
 		TextWithTags{
-			.text = item->originalText().text,
-			.tags = ConvertEntitiesToTextTags(item->originalText().entities),
+			.text = item->readableText().text,
+			.tags = ConvertEntitiesToTextTags(item->readableText().entities),
 		},
 		item->history()->peer,
 		{},
