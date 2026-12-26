@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "zengram/zengram_cleanup.h"
 #include "zengram/zengram_hidden_chats.h"
+#include "zengram/zengram_temporary_join.h"
 #include "zengram/zengram_settings.h"
 #include "zengram/zengram_updater.h"
 #include "zengram/zengram_theme_editor.h"
@@ -602,6 +603,32 @@ void BuildChatsCategory(SectionBuilder &builder) {
 		builder,
 		"Chats that went silent, channels you don't read and downloaded files. You choose what to delete.",
 		"Затихшие чаты, каналы, которые вы не читаете, и скачанные файлы. Что удалить, выбираете вы.");
+
+	AddTitle(
+		builder,
+		"temporary_joins_title",
+		Tr("Temporary joins", "Временные вступления"),
+		{ u"leave"_q, u"temporary"_q });
+	builder.addButton({
+		.id = u"zengram/temporary_joins"_q,
+		.title = rpl::single(Tr("Temporary joins", "Временные вступления")),
+		.st = &st::settingsButtonNoIcon,
+		.label = (controller
+			? ::Zengram::TemporaryJoinsCountValue(
+				&controller->session()
+			) | rpl::map([](int count) {
+				return count ? QString::number(count) : Tr("None", "Нет");
+			})
+			: rpl::producer<QString>()),
+		.onClick = [=] {
+			::Zengram::ShowTemporaryJoinsBox(controller);
+		},
+		.keywords = { u"leave"_q, u"join"_q, u"temporary"_q },
+	});
+	AddDivider(
+		builder,
+		"Zengram leaves a group or a channel by itself. The time is set in its menu. If Zengram is closed then, it leaves at the next start.",
+		"Zengram сам выходит из группы или канала. Срок ставится в меню чата. Если Zengram в это время закрыт, он выйдет при следующем запуске.");
 }
 
 // --- Channels and media ---

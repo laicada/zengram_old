@@ -35,6 +35,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rect.h"
 #include "ui/vertical_list.h"
 #include "window/window_session_controller.h"
+#include "zengram/zengram_settings.h"
+#include "zengram/zengram_temporary_join.h"
 
 #include "styles/style_api_chat_invite.h"
 #include "styles/style_chat_helpers.h"
@@ -116,13 +118,21 @@ void SubmitChatInvite(
 		base::weak_ptr<Window::SessionController> weak,
 		not_null<Main::Session*> session,
 		const QString &hash,
-		bool isGroup) {
+		bool isGroup,
+		Fn<void(not_null<PeerData*>)> joined = nullptr) {
 	session->api().request(MTPmessages_ImportChatInvite(
 		MTP_string(hash)
 	)).done([=](const MTPmessages_ChatInviteJoinResult &result) {
 		const auto strongController = weak.get();
 		if (strongController) {
 			strongController->hideLayer();
+		}
+		if (strongController
+			&& joined
+			&& result.type() == mtpc_messages_chatInviteJoinResultWebView) {
+			strongController->showToast(Zengram::Tr(
+				"This chat checks new members first. Set the time in its menu after joining.",
+				"Чат сначала проверяет новых участников. Срок выхода поставьте в меню чата после вступления."));
 		}
 
 		ProcessChatInviteJoinResult(
@@ -131,7 +141,7 @@ void SubmitChatInvite(
 			result,
 			[=](const MTPUpdates &updates) {
 				session->api().applyUpdates(updates);
-				if (!strongController) {
+				if (!strongController && !joined) {
 					return;
 				}
 				const auto handleChats = [&](
@@ -150,9 +160,14 @@ void SubmitChatInvite(
 							return PeerId(0);
 						});
 					if (const auto peer = session->data().peerLoaded(peerId)) {
-						strongController->showPeerHistory(
-							peer,
-							Window::SectionShow::Way::Forward);
+						if (strongController) {
+							strongController->showPeerHistory(
+								peer,
+								Window::SectionShow::Way::Forward);
+						}
+						if (joined) {
+							joined(peer);
+						}
 					}
 				};
 				updates.match([&](const MTPDupdates &data) {
@@ -438,7 +453,8 @@ void ConfirmInviteBox(
 		not_null<Main::Session*> session,
 		const MTPDchatInvite *invitePtr,
 		ChannelData *invitePeekChannel,
-		Fn<void()> submit) {
+		Fn<void()> submit,
+		Fn<void()> submitForWeek) {
 	auto invite = ParseInvite(session, *invitePtr);
 	const auto isChannel = invite.isChannel && !invite.isMegagroup;
 	const auto requestApprove = invite.isRequestNeeded;
@@ -632,6 +648,11 @@ void ConfirmInviteBox(
 		? tr::lng_profile_join_channel()
 		: tr::lng_profile_join_group()), submit);
 	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+	if (!requestApprove) {
+		box->addLeftButton(
+			rpl::single(Zengram::Tr("For a week", "На неделю")),
+			submitForWeek);
+	}
 }
 
 } // namespace
@@ -712,7 +733,15 @@ void CheckChatInvite(
 					session,
 					&data,
 					invitePeekChannel,
-					[=] { SubmitChatInvite(weak, session, hash, isGroup); }));
+					[=] { SubmitChatInvite(weak, session, hash, isGroup); },
+					[=] {
+						SubmitChatInvite(
+							weak,
+							session,
+							hash,
+							isGroup,
+							Zengram::LeaveInWeek);
+					}));
 			if (invitePeekChannel) {
 				box->boxClosing(
 				) | rpl::filter([=] {

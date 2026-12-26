@@ -43,6 +43,9 @@ on. Time spent in Zengram today is at the bottom of that section.
   messages for a chosen time, channels you haven't read for a chosen time and
   downloaded files by chat; removes the chosen ones at once. Pinned chats and
   those you manage are never shown.
+- **Temporary join:** "Join for a time" or "Leave automatically" in the menu
+  of a group or channel, "For a week" in the invite link window. Zengram
+  leaves by itself when the time is up, or at its next start.
 - **ZEN look:** themes with a horizon line or waves behind the chat.
 - **Theme editor** for colors, messages, userpics, unread counters and
   background. In winter any theme has snow and colored garlands.

@@ -2994,6 +2994,8 @@ PRIVATE
     zengram/zengram_send.h
     zengram/zengram_settings.cpp
     zengram/zengram_settings.h
+    zengram/zengram_temporary_join.cpp
+    zengram/zengram_temporary_join.h
     zengram/zengram_theme_editor.cpp
     zengram/zengram_theme_editor.h
     zengram/zengram_search.cpp

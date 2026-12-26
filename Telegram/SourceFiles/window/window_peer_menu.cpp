@@ -132,6 +132,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
 #include "zengram/zengram_hidden_chats.h"
+#include "zengram/zengram_temporary_join.h"
 #include "zengram/zengram_peers.h"
 #include "zengram/zengram_settings.h"
 
@@ -329,6 +330,7 @@ private:
 	void addDeleteChat();
 	void addLeaveChat();
 	void addJoinChat();
+	void addTemporaryJoin();
 	void addTopicLink();
 	void addManageTopic();
 	void addManageChat();
@@ -947,6 +949,12 @@ void Filler::addLeaveChat() {
 		.icon = &st::menuIconLeaveAttention,
 		.isAttention = true,
 	});
+}
+
+void Filler::addTemporaryJoin() {
+	if (_peer && !_topic && !_sublist) {
+		Zengram::AddTemporaryJoinAction(_peer, _controller, _addAction);
+	}
 }
 
 void Filler::addJoinChat() {
@@ -1992,6 +2000,7 @@ void Filler::fillContextMenuActions(Fn<void()> selectChat) {
 			std::move(selectChat),
 			&st::menuIconSelect);
 	}
+	addTemporaryJoin();
 	addDeleteChat();
 	addLeaveChat();
 	addDeleteTopic();
@@ -2043,6 +2052,7 @@ void Filler::fillHistoryActions() {
 	addTranslate();
 	addReport();
 	addClearHistory();
+	addTemporaryJoin();
 	addDeleteChat();
 	addLeaveChat();
 }
@@ -2077,6 +2087,7 @@ void Filler::fillProfileActions() {
 	addBlockUser();
 	addBanFromChannel();
 	addReport();
+	addTemporaryJoin();
 	addLeaveChat();
 	addDeleteContact();
 	addDeleteTopic();
